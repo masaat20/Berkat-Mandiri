@@ -465,18 +465,20 @@
     background: #f8fafc;
   }
 
-  /* Thermal Receipt Preview (58mm style) */
+  /* Thermal Receipt Preview (58mm compact, thin font — only title bold) */
   .receipt-paper {
-    max-width: 300px; margin: 0 auto;
-    background: #fff; border: 1px dashed #94a3b8; border-radius: 6px;
-    padding: 14px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 12px; color: #0f172a; line-height: 1.5;
+    max-width: 220px; margin: 0 auto;
+    background: #fff; border: 1px dashed #94a3b8; border-radius: 4px;
+    padding: 6px 8px;
+    font-family: "Courier New", ui-monospace, monospace;
+    font-size: 10px; font-weight: 400; color: #000; line-height: 1.25;
+    -webkit-font-smoothing: antialiased;
   }
   .rc-center { text-align: center; }
-  .rc-bold { font-weight: 800; }
-  .rc-line { border-top: 1px dashed #64748b; margin: 8px 0; }
-  .rc-row { display: flex; justify-content: space-between; gap: 8px; }
+  .rc-title { font-weight: 700; font-size: 11px; }
+  .rc-bold { font-weight: 400; }
+  .rc-line { border-top: 1px dashed #000; margin: 4px 0; }
+  .rc-row { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
 
   /* Toast */
   .toast-wrap {
@@ -513,11 +515,13 @@
     }
     #printRoot {
       display: block !important;
-      width: 58mm;
-      max-width: 100%;
+      width: 48mm;
+      max-width: 58mm;
       margin: 0;
-      padding: 2mm;
+      padding: 1mm;
       background: #fff;
+      font-size: 9.5px !important;
+      line-height: 1.2 !important;
     }
     #printRoot .receipt-paper {
       border: none !important;
@@ -818,9 +822,12 @@
             <h1 class="page-title">Data Pelanggan</h1>
             <p class="page-desc">Kelola database warga, nomor meter, wilayah, dan golongan tarif.</p>
           </div>
-          <button class="btn btn-primary" onclick="openCustomerModal()">
-            <span data-ico="plus"></span> Tambah Warga
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-outline" onclick="openBulkImportModal()">Import Excel</button>
+            <button class="btn btn-primary" onclick="openCustomerModal()">
+              <span data-ico="plus"></span> Tambah Warga
+            </button>
+          </div>
         </div>
 
         <div class="toolbar">
@@ -970,15 +977,9 @@
         <form id="settingsForm" onsubmit="saveSettings(event)">
           <div class="card">
             <div class="card-title">Identitas Unit Pengelola</div>
-            <div class="field-row">
-              <div class="field">
-                <label>Nama KPSPAMS / PAMSIMAS</label>
-                <input class="input" id="setUnitName" required placeholder="Contoh: KPSPAMS Tirta Jaya">
-              </div>
-              <div class="field">
-                <label>Desa / Kecamatan</label>
-                <input class="input" id="setUnitSub" placeholder="Contoh: Desa Sukamaju">
-              </div>
+            <div class="field">
+              <label>Nama KPSPAMS / PAMSIMAS</label>
+              <input class="input" id="setUnitName" required placeholder="Contoh: BERKAT MANDIRI">
             </div>
             <div class="field-row">
               <div class="field">
@@ -989,6 +990,10 @@
                 <label>No. WhatsApp Admin</label>
                 <input class="input" id="setPhone" placeholder="0812xxxxxxxx">
               </div>
+            </div>
+            <div class="field">
+              <label>Rekening Pembayaran (tampil di struk)</label>
+              <input class="input" id="setBankAccount" placeholder="Contoh: BRI 1234-5678 a.n. Berkat Mandiri">
             </div>
             <div class="field">
               <label>Catatan Kaki Struk / Nota</label>
@@ -1212,9 +1217,10 @@ function getDemoData() {
   return {
     settings: {
       unitName: 'BERKAT MANDIRI',
-      unitSub: 'Desa Sukamaju • Contoh Data',
+      unitSub: '',
       address: 'Jl. Balai Desa No. 12, Kec. Sukamaju',
       phone: '081234567890',
+      bankAccount: 'BRI 0000-01-000000-50-0 a.n. BERKAT MANDIRI',
       footer: 'Terima kasih telah membayar tagihan air tepat waktu.',
       defaultFine: 5000,
       dueDay: 20,
@@ -1283,6 +1289,10 @@ function ensureDefaults(parsed) {
     parsed.users = getDemoData().users;
   }
   if (parsed && parsed.settings && parsed.settings.unitName === 'KPSPAMS Tirta Jaya') parsed.settings.unitName = 'BERKAT MANDIRI';
+  if (parsed && parsed.settings) {
+    if (typeof parsed.settings.officerPhone !== 'string') parsed.settings.officerPhone = '';
+    if (typeof parsed.settings.bankAccount !== 'string') parsed.settings.bankAccount = '';
+  }
   if (!Array.isArray(parsed.cashbook)) parsed.cashbook = [];
   if (!Array.isArray(parsed.readings)) parsed.readings = [];
   return parsed;
@@ -1461,6 +1471,23 @@ function esc(s) {
 function rp(n) {
   return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
 }
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+function fmtM3(n) {
+  const v = round2(n);
+  return Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, '');
+}
+function getPreviousUnpaid(customerId, period) {
+  return state.readings
+    .filter(x => x.customerId === customerId && x.period < period && x.status !== 'paid')
+    .sort((a, b) => a.period.localeCompare(b.period));
+}
+function shortPeriod(p) {
+  if (!p || !p.includes('-')) return p || '-';
+  const [y, m] = p.split('-');
+  return (BULAN_ID[Number(m) - 1] || m).slice(0, 3) + ' ' + String(y).slice(-2);
+}
 function formatPeriod(p) {
   if (!p || !p.includes('-')) return p || '-';
   const [y, m] = p.split('-');
@@ -1468,13 +1495,15 @@ function formatPeriod(p) {
 }
 function calcBill(usage, tariffKey) {
   const t = state.settings.tariffs[tariffKey] || state.settings.tariffs.RT;
-  const u = Math.max(0, Number(usage) || 0);
+  const u = round2(Math.max(0, Number(usage) || 0));
   const limit = Math.max(1, Number(t.b1Limit) || 10);
-  const b1 = Math.min(u, limit);
-  const b2 = Math.max(u - limit, 0);
-  const usageCost = (b1 * (Number(t.t1) || 0)) + (b2 * (Number(t.t2) || 0));
-  const abonemen = Number(t.abonemen) || 0;
-  return { abonemen, usageCost, total: abonemen + usageCost, b1, b2, limit, tariff: t };
+  const b1 = round2(Math.min(u, limit));
+  const b2 = round2(Math.max(u - limit, 0));
+  const cost1 = Math.round(b1 * (Number(t.t1) || 0));
+  const cost2 = Math.round(b2 * (Number(t.t2) || 0));
+  const usageCost = cost1 + cost2;
+  const abonemen = Math.round(Number(t.abonemen) || 0);
+  return { abonemen, usageCost, cost1, cost2, total: abonemen + usageCost, b1, b2, limit, tariff: t };
 }
 function getPrevMeter(customerId, period) {
   const c = state.customers.find(x => x.id === customerId);
@@ -1751,7 +1780,7 @@ function renderMeter() {
     const statusBadge = rec
       ? (rec.status === 'paid' ? '<span class="badge badge-paid">Tercatat • Lunas</span>' : '<span class="badge badge-info">Tercatat</span>')
       : '<span class="badge badge-unpaid">Belum Dicatat</span>';
-    const preview = rec ? `Pemakaian: <b>${rec.usage} m³</b> • Tagihan: <b>${rp(rec.total)}</b>` : 'Masukkan angka meter terbaru';
+    const preview = rec ? `Pemakaian: <b>${fmtM3(rec.usage)} m³</b> • Tagihan: <b>${rp(rec.total)}</b>` : 'Masukkan angka meter terbaru';
     const disabled = rec && rec.status === 'paid' ? 'disabled' : '';
 
     return `
@@ -1766,20 +1795,26 @@ function renderMeter() {
         <div class="meter-box">
           <div style="text-align:center">
             <div class="meta-lbl">Meter Bulan Lalu</div>
-            <div class="meter-prev-val">${prev} <span style="font-size:12px;font-weight:600;color:var(--text-muted)">m³</span></div>
+            <div class="meter-prev-val">${fmtM3(prev)} <span style="font-size:12px;font-weight:600;color:var(--text-muted)">m³</span></div>
           </div>
           <div>
             <div class="meta-lbl" style="text-align:center;margin-bottom:3px">Meter Bulan Ini</div>
-            <input type="number" inputmode="numeric" class="meter-input" id="minp-${esc(c.id)}" value="${currVal}" placeholder=">= ${prev}" ${disabled}
+            <input type="number" inputmode="decimal" step="0.01" class="meter-input" id="minp-${esc(c.id)}" value="${currVal}" placeholder=">= ${fmtM3(prev)}" ${disabled}
               oninput="previewMeter('${esc(c.id)}', ${prev}, '${esc(c.tariff)}')">
           </div>
         </div>
         <div class="meter-preview">
           <span id="mprev-${esc(c.id)}">${preview}</span>
-          ${rec && rec.status === 'paid'
-            ? `<button class="btn btn-outline btn-sm" onclick="openReceiptModal('${rec.id}')">Lihat Struk</button>`
-            : `<button class="btn btn-primary btn-sm" onclick="saveMeterReading('${esc(c.id)}', ${prev})">${rec ? 'Update' : 'Simpan'}</button>`
-          }
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+            ${rec ? `
+              <button class="btn btn-outline btn-sm" onclick="openEditMeterModal('${rec.id}')">Edit</button>
+              <button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick="confirmDeleteMeter('${rec.id}')">Hapus</button>
+            ` : ''}
+            ${rec && rec.status === 'paid'
+              ? `<button class="btn btn-soft btn-sm" onclick="openReceiptModal('${rec.id}')">Struk</button>`
+              : `<button class="btn btn-primary btn-sm" onclick="saveMeterReading('${esc(c.id)}', ${prev})">${rec ? 'Simpan' : 'Simpan'}</button>`
+            }
+          </div>
         </div>
       </div>
     `;
@@ -1791,14 +1826,14 @@ function previewMeter(custId, prev, tariffKey) {
   const out = document.getElementById('mprev-' + custId);
   if (!inp || !out) return;
   if (inp.value === '') { out.innerHTML = 'Masukkan angka meter terbaru'; return; }
-  const curr = Number(inp.value);
+  const curr = round2(inp.value);
   if (isNaN(curr) || curr < prev) {
-    out.innerHTML = `<span style="color:var(--danger);font-weight:700">Harus ≥ ${prev} m³</span>`;
+    out.innerHTML = `<span style="color:var(--danger);font-weight:700">Harus ≥ ${fmtM3(prev)} m³</span>`;
     return;
   }
-  const usage = curr - prev;
+  const usage = round2(curr - prev);
   const calc = calcBill(usage, tariffKey);
-  out.innerHTML = `Pemakaian: <b>${usage} m³</b> • Estimasi: <b style="color:var(--primary-dark)">${rp(calc.total)}</b>`;
+  out.innerHTML = `Pemakaian: <b>${fmtM3(usage)} m³</b> • Estimasi: <b style="color:var(--primary-dark)">${rp(calc.total)}</b>`;
 }
 
 function saveMeterReading(custId, prev) {
@@ -1806,13 +1841,13 @@ function saveMeterReading(custId, prev) {
   const c = state.customers.find(x => x.id === custId);
   if (!inp || !c) return;
   if (inp.value === '') { toast('Isi angka meter bulan ini terlebih dahulu', 'err'); inp.focus(); return; }
-  const curr = Math.round(Number(inp.value));
+  const curr = round2(inp.value);
   if (isNaN(curr) || curr < prev) {
-    toast(`Angka meter tidak boleh kurang dari meter lalu (${prev})`, 'err');
+    toast(`Angka meter tidak boleh kurang dari meter lalu (${fmtM3(prev)})`, 'err');
     inp.focus();
     return;
   }
-  const usage = curr - prev;
+  const usage = round2(curr - prev);
   const calc = calcBill(usage, c.tariff);
   const existing = getReading(custId, activePeriod);
 
@@ -1840,9 +1875,139 @@ function saveMeterReading(custId, prev) {
       recordedAt: new Date().toISOString()
     });
   }
+  cascadeSubsequentReadings(custId, activePeriod);
   saveState();
-  toast(`${c.name}: ${usage} m³ (${rp(calc.total)}) tersimpan`);
+  toast(`${c.name}: ${fmtM3(usage)} m³ (${rp(calc.total)}) tersimpan`);
   renderMeter();
+}
+
+function cascadeSubsequentReadings(customerId, afterPeriod) {
+  const c = state.customers.find(x => x.id === customerId);
+  if (!c) return;
+  const future = state.readings
+    .filter(r => r.customerId === customerId && r.period > afterPeriod)
+    .sort((a, b) => a.period.localeCompare(b.period));
+  future.forEach(fr => {
+    const newPrev = getPrevMeter(customerId, fr.period);
+    if (newPrev <= Number(fr.curr)) {
+      fr.prev = round2(newPrev);
+      fr.usage = round2(Number(fr.curr) - fr.prev);
+      const calc = calcBill(fr.usage, c.tariff);
+      fr.abonemen = calc.abonemen;
+      fr.usageCost = calc.usageCost;
+      fr.total = Math.max(0, calc.total + (Number(fr.fine) || 0) - (Number(fr.discount) || 0));
+    }
+  });
+}
+
+function openEditMeterModal(readingId) {
+  const r = state.readings.find(x => x.id === readingId);
+  if (!r) return;
+  const c = state.customers.find(x => x.id === r.customerId) || { id: r.customerId, name: r.customerId, tariff: 'RT' };
+  const body = `
+    <div style="background:var(--primary-soft);border:1px solid #bae6fd;border-radius:10px;padding:10px 12px;margin-bottom:12px">
+      <div style="font-weight:800">${esc(c.name)} (${esc(c.id)})</div>
+      <div style="font-size:12px;color:#0369a1">Periode ${formatPeriod(r.period)} • Status: <b>${r.status === 'paid' ? 'LUNAS' : 'BELUM LUNAS'}</b></div>
+    </div>
+    ${r.status === 'paid' ? `<div style="background:#fef3c7;border:1px solid #fcd34d;color:#92400e;border-radius:9px;padding:8px 10px;font-size:12px;margin-bottom:10px">
+      Tagihan ini sudah <b>LUNAS</b>. Jika angka meter diubah, nominal di <b>Tagihan</b>, <b>Buku Kas</b>, dan <b>Laporan</b> akan otomatis ikut diperbarui.
+    </div>` : ''}
+    <div class="field-row">
+      <div class="field">
+        <label>Meter Bulan Lalu (m³)</label>
+        <input class="input" type="number" inputmode="decimal" step="0.01" min="0" id="emPrev" value="${r.prev}" oninput="recalcEditMeterModal('${esc(c.tariff)}', ${Number(r.fine)||0}, ${Number(r.discount)||0})">
+      </div>
+      <div class="field">
+        <label>Meter Bulan Ini (m³)</label>
+        <input class="input" type="number" inputmode="decimal" step="0.01" min="0" id="emCurr" value="${r.curr}" oninput="recalcEditMeterModal('${esc(c.tariff)}', ${Number(r.fine)||0}, ${Number(r.discount)||0})">
+      </div>
+    </div>
+    <div id="emPreview" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:10px;font-size:12.5px"></div>
+  `;
+  const foot = `
+    <button class="btn btn-outline" onclick="closeModal()">Batal</button>
+    <button class="btn btn-primary" onclick="saveEditMeter('${esc(r.id)}')">Simpan &amp; Sinkronkan</button>
+  `;
+  openModal('Edit Catatan Meteran', body, foot);
+  recalcEditMeterModal(c.tariff, Number(r.fine) || 0, Number(r.discount) || 0);
+}
+
+function recalcEditMeterModal(tariffKey, fine, disc) {
+  const el = document.getElementById('emPreview');
+  if (!el) return;
+  const prev = round2(document.getElementById('emPrev').value);
+  const curr = round2(document.getElementById('emCurr').value);
+  if (isNaN(prev) || isNaN(curr) || curr < prev) {
+    el.innerHTML = `<span style="color:var(--danger);font-weight:700">Meter Bulan Ini harus ≥ Meter Bulan Lalu (${fmtM3(prev)} m³).</span>`;
+    return;
+  }
+  const usage = round2(curr - prev);
+  const calc = calcBill(usage, tariffKey);
+  const net = Math.max(0, calc.total + fine - disc);
+  el.innerHTML = `
+    <div>Pemakaian: <b>${fmtM3(usage)} m³</b></div>
+    <div>Abonemen ${rp(calc.abonemen)} + Normal (${fmtM3(calc.b1)}m³) ${rp(calc.cost1)} + Progresif (${fmtM3(calc.b2)}m³) ${rp(calc.cost2)}</div>
+    <div style="margin-top:4px;font-weight:800;color:var(--primary-dark)">Total Tagihan Baru: ${rp(net)}</div>
+  `;
+}
+
+function saveEditMeter(readingId) {
+  const r = state.readings.find(x => x.id === readingId);
+  if (!r) return;
+  const c = state.customers.find(x => x.id === r.customerId);
+  if (!c) return;
+  const prev = round2(document.getElementById('emPrev').value);
+  const curr = round2(document.getElementById('emCurr').value);
+  if (isNaN(prev) || prev < 0 || isNaN(curr) || curr < prev) {
+    toast('Angka meter tidak valid (Meter Ini harus ≥ Meter Lalu)', 'err');
+    return;
+  }
+  const usage = round2(curr - prev);
+  const calc = calcBill(usage, c.tariff);
+  r.prev = prev;
+  r.curr = curr;
+  r.usage = usage;
+  r.abonemen = calc.abonemen;
+  r.usageCost = calc.usageCost;
+  r.total = Math.max(0, calc.total + (Number(r.fine) || 0) - (Number(r.discount) || 0));
+  r.recordedAt = new Date().toISOString();
+
+  cascadeSubsequentReadings(r.customerId, r.period);
+  saveState();
+  closeModal();
+  renderCurrentView();
+  toast(`Meter ${c.name} diperbarui & tagihan tersinkron (${rp(r.total)})`);
+}
+
+function confirmDeleteMeter(readingId) {
+  const r = state.readings.find(x => x.id === readingId);
+  if (!r) return;
+  const c = state.customers.find(x => x.id === r.customerId) || { name: r.customerId };
+  const body = `
+    <p>Hapus catatan meter <b>${esc(c.name)}</b> periode <b>${formatPeriod(r.period)}</b> (${fmtM3(r.prev)} → ${fmtM3(r.curr)}, ${fmtM3(r.usage)} m³)?</p>
+    <p class="help-text" style="color:var(--danger)">
+      Tagihan periode ini (${rp(r.total)})${r.status === 'paid' ? ' beserta catatan pemasukannya di <b>Buku Kas</b> &amp; <b>Laporan</b>' : ''} akan otomatis ikut terhapus.
+    </p>
+  `;
+  const foot = `
+    <button class="btn btn-outline" onclick="closeModal()">Batal</button>
+    <button class="btn btn-danger" onclick="deleteMeterReading('${esc(r.id)}')">Ya, Hapus</button>
+  `;
+  openModal('Hapus Catatan Meteran?', body, foot);
+}
+
+function deleteMeterReading(readingId) {
+  const r = state.readings.find(x => x.id === readingId);
+  if (!r) return;
+  const custId = r.customerId;
+  const per = r.period;
+  state.readings = state.readings.filter(x => x.id !== readingId);
+  state.cashbook = state.cashbook.filter(k => k.refId !== readingId);
+  cascadeSubsequentReadings(custId, per);
+  saveState();
+  closeModal();
+  renderCurrentView();
+  toast('Catatan meter dihapus & tagihan otomatis tersinkron');
 }
 
 // === TAGIHAN & KASIR ===
@@ -1896,14 +2061,17 @@ function renderBills() {
           <span class="badge ${isPaid ? 'badge-paid' : 'badge-unpaid'}">${isPaid ? 'LUNAS' : 'BELUM LUNAS'}</span>
         </div>
         <div class="row-meta">
-          <div class="meta-item"><span class="meta-lbl">Meter</span><span class="meta-val">${r.prev} → ${r.curr}</span></div>
-          <div class="meta-item"><span class="meta-lbl">Pakai</span><span class="meta-val">${r.usage} m³</span></div>
-          <div class="meta-item"><span class="meta-lbl">Total Tagihan</span><span class="meta-val" style="color:${isPaid ? 'var(--success)' : 'var(--danger)'}">${rp(r.total)}</span></div>
+          <div class="meta-item"><span class="meta-lbl">Meter / Pakai</span><span class="meta-val">${fmtM3(r.prev)}→${fmtM3(r.curr)} (${fmtM3(r.usage)}m³)</span></div>
+          <div class="meta-item"><span class="meta-lbl">Normal</span><span class="meta-val">${rp(getTierBreakdown(r, c).cost1)}</span></div>
+          <div class="meta-item"><span class="meta-lbl">Progresif</span><span class="meta-val">${rp(getTierBreakdown(r, c).cost2)}</span></div>
+          <div class="meta-item"><span class="meta-lbl">${!isPaid && getPreviousUnpaid(r.customerId, r.period).length ? 'Total (+Tunggak)' : 'Total'}</span><span class="meta-val" style="color:${isPaid ? 'var(--success)' : 'var(--danger)'}">${rp(r.total + (!isPaid ? getPreviousUnpaid(r.customerId, r.period).reduce((a,x)=>a+(Number(x.total)||0),0) : 0))}</span></div>
         </div>
+        ${!isPaid && getPreviousUnpaid(r.customerId, r.period).length ? `<div style="margin-top:6px;font-size:11.5px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:5px 8px">Termasuk tunggakan bulan lalu: ${getPreviousUnpaid(r.customerId, r.period).map(x => shortPeriod(x.period) + ' ' + rp(x.total)).join(', ')}</div>` : ''}
         <div class="row-actions">
           ${!isPaid ? `<button class="btn btn-success btn-sm" onclick="openPayModal('${r.id}')">Bayar Sekarang</button>` : (currentUser && currentUser.role !== 'petugas' ? `<button class="btn btn-outline btn-sm" onclick="confirmCancelPay('${r.id}')">Batalkan Lunas</button>` : '')}
-          <button class="btn btn-soft btn-sm" onclick="openReceiptModal('${r.id}')">Struk / Cetak</button>
-          <button class="btn btn-wa btn-sm" onclick="sendWhatsApp('${r.id}')">Kirim WA</button>
+          <button class="btn btn-primary btn-sm" onclick="printThermalFast('${r.id}')">Cetak Cepat</button>
+          <button class="btn btn-soft btn-sm" onclick="openReceiptModal('${r.id}')">Struk</button>
+          <button class="btn btn-wa btn-sm" onclick="sendWhatsApp('${r.id}')">WA</button>
         </div>
       </div>
     `;
@@ -1915,25 +2083,32 @@ function openPayModal(readingId) {
   if (!r) return;
   const c = state.customers.find(x => x.id === r.customerId) || { name: r.customerId };
   const baseTotal = (Number(r.abonemen) || 0) + (Number(r.usageCost) || 0);
+  const prevUnpaid = getPreviousUnpaid(r.customerId, r.period);
+  const arrearsSum = prevUnpaid.reduce((s, x) => s + (Number(x.total) || 0), 0);
   const fine = Number(r.fine) || 0;
   const discount = Number(r.discount) || 0;
-  const net = Math.max(0, baseTotal + fine - discount);
+  const net = Math.max(0, baseTotal + fine - discount + arrearsSum);
 
   const body = `
     <div style="background:var(--primary-soft);border:1px solid #bae6fd;border-radius:10px;padding:11px;margin-bottom:12px">
       <div style="font-weight:800;font-size:15px">${esc(c.name)} (${esc(c.id)})</div>
-      <div style="font-size:12px;color:#0369a1">Periode ${formatPeriod(r.period)} • Meter ${r.prev} → ${r.curr} (${r.usage} m³)</div>
-      <div style="font-size:12px;margin-top:4px">Abonemen ${rp(r.abonemen)} + Pemakaian ${rp(r.usageCost)} = <b>${rp(baseTotal)}</b></div>
+      <div style="font-size:12px;color:#0369a1">Periode ${formatPeriod(r.period)} • Meter ${fmtM3(r.prev)} → ${fmtM3(r.curr)} (${fmtM3(r.usage)} m³)</div>
+      <div style="font-size:12px;margin-top:4px">${formatBreakdownInline(r, c)} = <b>${rp(baseTotal)}</b></div>
     </div>
+    ${prevUnpaid.length ? `
+    <label style="display:flex;align-items:flex-start;gap:8px;background:#fef2f2;border:1px solid #fecaca;border-radius:9px;padding:9px 11px;margin-bottom:11px;font-size:12.5px;color:#991b1b;cursor:pointer">
+      <input type="checkbox" id="payIncludeArrears" checked onchange="recalcPayModal(${baseTotal}, ${arrearsSum})" style="margin-top:2px">
+      <span>Gabungkan tunggakan bulan lalu (${prevUnpaid.map(x => shortPeriod(x.period) + ': ' + rp(x.total)).join(', ')}) = <b>${rp(arrearsSum)}</b></span>
+    </label>` : ''}
     <div class="field-row">
       <div class="field">
         <label>Denda (Rp)</label>
-        <input class="input" type="number" min="0" id="payFine" value="${fine}" oninput="recalcPayModal(${baseTotal})">
-        <button type="button" class="btn btn-outline btn-sm" style="margin-top:4px" onclick="document.getElementById('payFine').value=${state.settings.defaultFine || 0};recalcPayModal(${baseTotal})">+ Denda standar</button>
+        <input class="input" type="number" min="0" id="payFine" value="${fine}" oninput="recalcPayModal(${baseTotal}, ${arrearsSum})">
+        <button type="button" class="btn btn-outline btn-sm" style="margin-top:4px" onclick="document.getElementById('payFine').value=${state.settings.defaultFine || 0};recalcPayModal(${baseTotal}, ${arrearsSum})">+ Denda standar</button>
       </div>
       <div class="field">
         <label>Diskon / Potongan (Rp)</label>
-        <input class="input" type="number" min="0" id="payDisc" value="${discount}" oninput="recalcPayModal(${baseTotal})">
+        <input class="input" type="number" min="0" id="payDisc" value="${discount}" oninput="recalcPayModal(${baseTotal}, ${arrearsSum})">
       </div>
     </div>
     <div class="field">
@@ -1943,7 +2118,7 @@ function openPayModal(readingId) {
     <div class="field-row">
       <div class="field">
         <label>Uang Diterima (Rp)</label>
-        <input class="input" type="number" min="0" id="payCash" value="${net}" oninput="recalcPayModal(${baseTotal})">
+        <input class="input" type="number" min="0" id="payCash" value="${net}" oninput="recalcPayModal(${baseTotal}, ${arrearsSum})">
       </div>
       <div class="field">
         <label>Metode Pembayaran</label>
@@ -1962,11 +2137,13 @@ function openPayModal(readingId) {
   openModal('Kasir Pembayaran', body, foot);
 }
 
-function recalcPayModal(baseTotal) {
+function recalcPayModal(baseTotal, arrearsSum) {
   const fine = Math.max(0, Number(document.getElementById('payFine').value) || 0);
   const disc = Math.max(0, Number(document.getElementById('payDisc').value) || 0);
   const cash = Math.max(0, Number(document.getElementById('payCash').value) || 0);
-  const net = Math.max(0, baseTotal + fine - disc);
+  const incEl = document.getElementById('payIncludeArrears');
+  const arr = incEl && incEl.checked ? (Number(arrearsSum) || 0) : 0;
+  const net = Math.max(0, baseTotal + fine - disc + arr);
   const chg = cash - net;
   document.getElementById('payNetLabel').textContent = rp(net);
   const cl = document.getElementById('payChangeLabel');
@@ -1982,31 +2159,32 @@ function confirmPayment(readingId, baseTotal) {
   const disc = Math.max(0, Number(document.getElementById('payDisc').value) || 0);
   const cash = Math.max(0, Number(document.getElementById('payCash').value) || 0);
   const method = document.getElementById('payMethod').value;
-  const net = Math.max(0, baseTotal + fine - disc);
+  const netCurr = Math.max(0, baseTotal + fine - disc);
+  const nowIso = new Date().toISOString();
 
   r.fine = fine;
   r.discount = disc;
-  r.total = net;
+  r.total = netCurr;
   r.status = 'paid';
-  r.paidAt = new Date().toISOString();
+  r.paidAt = nowIso;
   r.payMethod = method;
-  r.cashIn = cash || net;
+  r.cashIn = cash || netCurr;
 
-  // Catat otomatis ke Buku Kas
-  state.cashbook = state.cashbook.filter(k => k.refId !== r.id);
-  state.cashbook.push({
-    id: 'K-' + Date.now(),
-    date: new Date().toISOString().slice(0, 10),
-    type: 'in',
-    category: 'Tagihan Air',
-    desc: `Pembayaran ${c.id} ${c.name} (${r.period})`,
-    amount: net,
-    refId: r.id
-  });
+  let totalPaid = netCurr;
+  const incEl = document.getElementById('payIncludeArrears');
+  if (incEl && incEl.checked) {
+    getPreviousUnpaid(r.customerId, r.period).forEach(pr => {
+      pr.status = 'paid';
+      pr.paidAt = nowIso;
+      pr.payMethod = method;
+      pr.cashIn = Number(pr.total) || 0;
+      totalPaid += Number(pr.total) || 0;
+    });
+  }
 
   saveState();
   closeModal();
-  toast(`Pembayaran ${c.name} lunas (${rp(net)})`);
+  toast(`Pembayaran ${c.name} lunas (${rp(totalPaid)})`);
   renderCurrentView();
   openReceiptModal(r.id);
 }
@@ -2034,25 +2212,110 @@ function cancelPay(readingId) {
   renderCurrentView();
 }
 
+function getTierBreakdown(r, c) {
+  const calc = calcBill(r.usage, (c && c.tariff) || 'RT');
+  const t = calc.tariff;
+  const rate1 = Number(t.t1) || 0;
+  const rate2 = Number(t.t2) || 0;
+  const cost1 = calc.b1 * rate1;
+  const cost2 = calc.b2 * rate2;
+  return {
+    limit: calc.limit,
+    b1: calc.b1, rate1, cost1,
+    b2: calc.b2, rate2, cost2,
+    abonemen: Number(r.abonemen) || calc.abonemen,
+    tariffName: t.name || ''
+  };
+}
+
+function formatBreakdownInline(r, c) {
+  const bd = getTierBreakdown(r, c);
+  let txt = `Abonemen ${rp(bd.abonemen)} + Normal (${fmtM3(bd.b1)}m³) ${rp(bd.cost1)}`;
+  if (bd.b2 > 0) txt += ` + Progresif (${fmtM3(bd.b2)}m³) ${rp(bd.cost2)}`;
+  return txt;
+}
+
+function padRow32(left, right) {
+  const W = 32;
+  const l = String(left || '');
+  const r = String(right || '');
+  const spaces = Math.max(1, W - l.length - r.length);
+  return l + ' '.repeat(spaces) + r;
+}
+
+function buildThermal58Text(r, c) {
+  const bd = getTierBreakdown(r, c);
+  const isPaid = r.status === 'paid';
+  const prevUnpaid = isPaid ? [] : getPreviousUnpaid(r.customerId, r.period);
+  const arrearsSum = prevUnpaid.reduce((s, x) => s + (Number(x.total) || 0), 0);
+  const grandTotal = (Number(r.total) || 0) + arrearsSum;
+  const chg = isPaid ? Math.max(0, (Number(r.cashIn) || r.total) - r.total) : 0;
+  const line = '--------------------------------';
+  const out = [
+    (state.settings.unitName || 'BERKAT MANDIRI').toUpperCase(),
+    state.settings.address || '',
+    isPaid ? 'STRUK LUNAS' : 'TAGIHAN AIR',
+    line,
+    padRow32(c.id + ' ' + String(c.name || '').slice(0, 18), String(c.region || '').slice(0, 6)),
+    padRow32(formatPeriod(r.period), `${fmtM3(r.prev)}-${fmtM3(r.curr)} (${fmtM3(r.usage)}m3)`),
+    line,
+    padRow32('Abonemen', rp(bd.abonemen)),
+    padRow32(`Normal ${fmtM3(bd.b1)}m3`, rp(bd.cost1)),
+    padRow32(`Progresif ${fmtM3(bd.b2)}m3`, rp(bd.cost2))
+  ];
+  if (Number(r.fine) > 0) out.push(padRow32('Denda', rp(r.fine)));
+  if (Number(r.discount) > 0) out.push(padRow32('Potongan', '-' + rp(r.discount)));
+  if (prevUnpaid.length) {
+    prevUnpaid.forEach(p => {
+      out.push(padRow32(`Tunggak ${shortPeriod(p.period)}`, rp(p.total)));
+    });
+  }
+  out.push(line);
+  out.push(padRow32('TOTAL', rp(grandTotal)));
+  if (isPaid) {
+    out.push(padRow32('Bayar/Kmb', `${Math.round(r.cashIn||r.total).toLocaleString('id-ID')}/${Math.round(chg).toLocaleString('id-ID')}`));
+    out.push(padRow32('LUNAS', (r.paidAt || '').slice(0, 10)));
+  } else {
+    out.push(padRow32('Status', 'BELUM LUNAS'));
+  }
+  out.push(line);
+  if (state.settings.phone) out.push('HP Admin: ' + state.settings.phone);
+  if (state.settings.bankAccount) out.push('Rek: ' + state.settings.bankAccount);
+  out.push(state.settings.footer || 'Terima kasih.');
+  out.push('');
+  return out.filter((v, i) => v !== '' || i >= out.length - 1).join('\n');
+}
+
 function buildReceiptText(r, c) {
+  const bd = getTierBreakdown(r, c);
+  const isPaid = r.status === 'paid';
+  const prevUnpaid = isPaid ? [] : getPreviousUnpaid(r.customerId, r.period);
+  const arrearsSum = prevUnpaid.reduce((s, x) => s + (Number(x.total) || 0), 0);
+  const grandTotal = (Number(r.total) || 0) + arrearsSum;
   const lines = [
     `*${state.settings.unitName}*`,
     state.settings.unitSub || '',
     state.settings.address || '',
     '------------------------------',
-    r.status === 'paid' ? '*STRUK LUNAS TAGIHAN AIR*' : '*RINCIAN TAGIHAN AIR*',
+    isPaid ? '*STRUK LUNAS TAGIHAN AIR*' : '*RINCIAN TAGIHAN AIR*',
     `ID / Nama : ${c.id} - ${c.name}`,
     `Wilayah   : ${c.region}`,
     `Periode   : ${formatPeriod(r.period)}`,
-    `Meter     : ${r.prev} -> ${r.curr} (${r.usage} m3)`,
+    `Meter     : ${fmtM3(r.prev)} -> ${fmtM3(r.curr)} (${fmtM3(r.usage)} m3)`,
     '------------------------------',
-    `Abonemen  : ${rp(r.abonemen)}`,
-    `Pemakaian : ${rp(r.usageCost)}`
+    `Abonemen  : ${rp(bd.abonemen)}`,
+    `Biaya Normal (${fmtM3(bd.b1)}m3) : ${rp(bd.cost1)}`,
+    `Progresif (${fmtM3(bd.b2)}m3)    : ${rp(bd.cost2)}`
   ];
   if (Number(r.fine) > 0) lines.push(`Denda     : ${rp(r.fine)}`);
   if (Number(r.discount) > 0) lines.push(`Potongan  : -${rp(r.discount)}`);
-  lines.push(`*TOTAL    : ${rp(r.total)}*`);
-  if (r.status === 'paid') {
+  if (prevUnpaid.length) {
+    prevUnpaid.forEach(p => {
+      lines.push(`Tunggakan ${shortPeriod(p.period)} : ${rp(p.total)}`);
+    });
+  }
+  lines.push(`*TOTAL    : ${rp(grandTotal)}*`);
+  if (isPaid) {
     lines.push(`Status    : LUNAS (${r.payMethod || 'Tunai'})`);
     const chg = Math.max(0, (Number(r.cashIn) || r.total) - r.total);
     lines.push(`Diterima  : ${rp(r.cashIn || r.total)}`);
@@ -2062,76 +2325,85 @@ function buildReceiptText(r, c) {
     lines.push(`Jatuh Tempo: tgl ${state.settings.dueDay || 20}`);
   }
   lines.push('------------------------------');
+  if (state.settings.phone) lines.push(`HP Admin  : ${state.settings.phone}`);
+  if (state.settings.bankAccount) lines.push(`Rekening  : ${state.settings.bankAccount}`);
   lines.push(state.settings.footer || 'Terima kasih.');
   return lines.filter(Boolean).join('\n');
+}
+
+function buildReceiptHtml(r, c) {
+  const bd = getTierBreakdown(r, c);
+  const isPaid = r.status === 'paid';
+  const prevUnpaid = isPaid ? [] : getPreviousUnpaid(r.customerId, r.period);
+  const arrearsSum = prevUnpaid.reduce((s, x) => s + (Number(x.total) || 0), 0);
+  const grandTotal = (Number(r.total) || 0) + arrearsSum;
+  const chg = isPaid ? Math.max(0, (Number(r.cashIn) || r.total) - r.total) : 0;
+  return `
+    <div id="receiptPrintArea" class="receipt-paper">
+      <div class="rc-center rc-title">${esc(state.settings.unitName)}</div>
+      ${state.settings.address ? `<div class="rc-center" style="font-size:8.5px;word-break:break-word">${esc(state.settings.address)}</div>` : ''}
+      <div class="rc-center" style="font-size:9px">${isPaid ? 'STRUK LUNAS' : 'TAGIHAN AIR'} • ${formatPeriod(r.period)}</div>
+      <div class="rc-line"></div>
+      <div class="rc-row"><span>${esc(c.id)} ${esc(String(c.name||'').slice(0,18))}</span><span>${esc(c.region)}</span></div>
+      <div class="rc-row"><span>Meter ${fmtM3(r.prev)}→${fmtM3(r.curr)}</span><span>${fmtM3(r.usage)} m³</span></div>
+      <div class="rc-line"></div>
+      <div class="rc-row"><span>Abonemen</span><span>${rp(bd.abonemen)}</span></div>
+      <div class="rc-row"><span>Normal (${fmtM3(bd.b1)}m³)</span><span>${rp(bd.cost1)}</span></div>
+      <div class="rc-row"><span>Progresif (${fmtM3(bd.b2)}m³)</span><span>${rp(bd.cost2)}</span></div>
+      ${Number(r.fine) > 0 ? `<div class="rc-row"><span>Denda</span><span>${rp(r.fine)}</span></div>` : ''}
+      ${Number(r.discount) > 0 ? `<div class="rc-row"><span>Potongan</span><span>-${rp(r.discount)}</span></div>` : ''}
+      ${prevUnpaid.map(p => `<div class="rc-row"><span>Tunggak ${shortPeriod(p.period)}</span><span>${rp(p.total)}</span></div>`).join('')}
+      <div class="rc-line"></div>
+      <div class="rc-row"><span>TOTAL</span><span>${rp(grandTotal)}</span></div>
+      ${isPaid ? `
+        <div class="rc-row"><span>Bayar / Kmb</span><span>${Math.round(r.cashIn||r.total).toLocaleString('id-ID')} / ${Math.round(chg).toLocaleString('id-ID')}</span></div>
+        <div class="rc-row"><span>LUNAS (${esc(r.payMethod||'Tunai')})</span><span>${(r.paidAt||'').slice(0,10)}</span></div>
+      ` : `<div class="rc-row"><span>Status</span><span>BELUM LUNAS</span></div>`}
+      <div class="rc-line"></div>
+      ${state.settings.phone ? `<div class="rc-center" style="font-size:8.5px">HP Admin: ${esc(state.settings.phone)}</div>` : ''}
+      ${state.settings.bankAccount ? `<div class="rc-center" style="font-size:8.5px;word-break:break-word">Rek: ${esc(state.settings.bankAccount)}</div>` : ''}
+      <div class="rc-center" style="font-size:8.5px">${esc(state.settings.footer || 'Terima kasih.')}</div>
+    </div>
+  `;
 }
 
 function openReceiptModal(readingId) {
   const r = state.readings.find(x => x.id === readingId);
   if (!r) return;
-  const c = state.customers.find(x => x.id === r.customerId) || { id: r.customerId, name: r.customerId, region: '-', phone: '' };
-  const isPaid = r.status === 'paid';
-  const chg = isPaid ? Math.max(0, (Number(r.cashIn) || r.total) - r.total) : 0;
-
-  const html = `
-    <div id="receiptPrintArea" class="receipt-paper">
-      <div class="rc-center rc-bold" style="font-size:13.5px">${esc(state.settings.unitName)}</div>
-      <div class="rc-center">${esc(state.settings.unitSub)}</div>
-      <div class="rc-center" style="font-size:11px">${esc(state.settings.address)}</div>
-      <div class="rc-line"></div>
-      <div class="rc-center rc-bold">${isPaid ? 'STRUK PEMBAYARAN LUNAS' : 'INFO TAGIHAN AIR'}</div>
-      <div class="rc-line"></div>
-      <div class="rc-row"><span>ID Pel.</span><span>${esc(c.id)}</span></div>
-      <div class="rc-row"><span>Nama</span><span class="rc-bold">${esc(c.name)}</span></div>
-      <div class="rc-row"><span>Wilayah</span><span>${esc(c.region)}</span></div>
-      <div class="rc-row"><span>Periode</span><span>${formatPeriod(r.period)}</span></div>
-      <div class="rc-row"><span>Meter</span><span>${r.prev} → ${r.curr}</span></div>
-      <div class="rc-row"><span>Pakai</span><span>${r.usage} m³</span></div>
-      <div class="rc-line"></div>
-      <div class="rc-row"><span>Abonemen</span><span>${rp(r.abonemen)}</span></div>
-      <div class="rc-row"><span>Biaya Air</span><span>${rp(r.usageCost)}</span></div>
-      ${Number(r.fine) > 0 ? `<div class="rc-row"><span>Denda</span><span>${rp(r.fine)}</span></div>` : ''}
-      ${Number(r.discount) > 0 ? `<div class="rc-row"><span>Potongan</span><span>-${rp(r.discount)}</span></div>` : ''}
-      <div class="rc-line"></div>
-      <div class="rc-row rc-bold" style="font-size:13.5px"><span>TOTAL</span><span>${rp(r.total)}</span></div>
-      ${isPaid ? `
-        <div class="rc-row"><span>Bayar (${esc(r.payMethod || 'Tunai')})</span><span>${rp(r.cashIn || r.total)}</span></div>
-        <div class="rc-row"><span>Kembali</span><span>${rp(chg)}</span></div>
-        <div class="rc-row"><span>Tgl Bayar</span><span>${(r.paidAt || '').slice(0,10)}</span></div>
-      ` : `<div class="rc-row"><span>Status</span><span class="rc-bold">BELUM LUNAS</span></div>`}
-      <div class="rc-line"></div>
-      <div class="rc-center" style="font-size:11px">${esc(state.settings.footer || '')}</div>
-    </div>
-  `;
+  const c = state.customers.find(x => x.id === r.customerId) || { id: r.customerId, name: r.customerId, region: '-', phone: '', tariff: 'RT' };
+  const html = buildReceiptHtml(r, c);
   const foot = `
-    <button class="btn btn-outline btn-sm" onclick="copyReceiptText('${r.id}')">Salin Teks</button>
+    <button class="btn btn-outline btn-sm" onclick="copyReceiptText('${r.id}')">Salin 58mm</button>
     <button class="btn btn-wa btn-sm" onclick="sendWhatsApp('${r.id}')">Kirim WA</button>
-    <button class="btn btn-primary btn-sm" onclick="printSingleReceipt('${r.id}')">Cetak Struk</button>
+    <button class="btn btn-primary btn-sm" onclick="printSingleReceipt('${r.id}')">Cetak</button>
   `;
   openModal('Struk / Nota Pembayaran', html, foot);
 }
 
-function printSingleReceipt(readingId) {
+// 1-ketuk langsung cetak tanpa perlu buka modal dulu
+function printThermalFast(readingId) {
   const r = state.readings.find(x => x.id === readingId);
   if (!r) return;
-  const area = document.getElementById('receiptPrintArea');
+  const c = state.customers.find(x => x.id === r.customerId) || { id: r.customerId, name: r.customerId, region: '-', phone: '', tariff: 'RT' };
   const printRoot = document.getElementById('printRoot');
-  if (!area || !printRoot) { window.print(); return; }
+  if (!printRoot) { openReceiptModal(readingId); return; }
   printRoot.classList.remove('print-report');
-  printRoot.innerHTML = area.outerHTML;
+  printRoot.innerHTML = buildReceiptHtml(r, c);
   const clearPrint = () => { printRoot.innerHTML = ''; };
   window.addEventListener('afterprint', clearPrint, { once: true });
-  setTimeout(() => {
-    window.print();
-    setTimeout(clearPrint, 1500);
-  }, 60);
+  window.print();
+  setTimeout(clearPrint, 1200);
+}
+
+function printSingleReceipt(readingId) {
+  printThermalFast(readingId);
 }
 
 function copyReceiptText(readingId) {
   const r = state.readings.find(x => x.id === readingId);
   if (!r) return;
   const c = state.customers.find(x => x.id === r.customerId) || { id: r.customerId, name: r.customerId, region: '-' };
-  copyText(buildReceiptText(r, c).replace(/\*/g, ''), 'Struk teks berhasil disalin');
+  copyText(buildThermal58Text(r, c), 'Struk 58mm siap cetak berhasil disalin');
 }
 
 function sendWhatsApp(readingId) {
@@ -2241,7 +2513,7 @@ function openCustomerModal(editId) {
     </div>
     <div class="field">
       <label>Angka Meter Awal (m³)</label>
-      <input class="input" type="number" min="0" id="cInitMeter" value="${c ? c.initMeter : 0}">
+      <input class="input" type="number" inputmode="decimal" step="0.01" min="0" id="cInitMeter" value="${c ? c.initMeter : 0}">
       <div class="help-text">Digunakan sebagai acuan meter bulan lalu saat pencatatan pertama.</div>
     </div>
   `;
@@ -2259,7 +2531,7 @@ function saveCustomer(editId) {
   const region = (document.getElementById('cRegion').value || '').trim() || 'Umum';
   const meterNo = (document.getElementById('cMeterNo').value || '').trim();
   const tariff = document.getElementById('cTariff').value || 'RT';
-  const initMeter = Math.max(0, Math.round(Number(document.getElementById('cInitMeter').value) || 0));
+  const initMeter = Math.max(0, round2(document.getElementById('cInitMeter').value));
   const status = document.getElementById('cStatus').value;
 
   if (!id || !name) { toast('ID dan Nama pelanggan wajib diisi', 'err'); return; }
@@ -2323,6 +2595,171 @@ function openHistoryModal(custId) {
     </div>
   ` : '<p class="help-text">Belum ada riwayat pencatatan meter untuk pelanggan ini.</p>';
   openModal(`Riwayat: ${c.name}`, body, `<button class="btn btn-outline" onclick="closeModal()">Tutup</button>`);
+}
+
+// === IMPORT BULK PELANGGAN (EXCEL / CSV / PASTE) ===
+function downloadCustomerTemplate() {
+  const header = ['ID Pelanggan', 'Nama Lengkap', 'No WhatsApp', 'Wilayah', 'Nomor Meter', 'Golongan Tarif', 'Meter Awal', 'Status'];
+  const sample = [
+    ['P-101', 'Contoh Warga Satu', '081234567890', 'RT 01', 'M-1101', 'RT', '0', 'aktif'],
+    ['P-102', 'Contoh Warung Dua', '081298765432', 'RT 02', 'M-1102', 'NIAGA', '12.5', 'aktif'],
+    ['P-103', 'Contoh Mushola', '081311223344', 'RT 03', 'M-1103', 'SOSIAL', '5', 'aktif']
+  ];
+  const csv = '\uFEFF' + [header, ...sample].map(r => r.map(csvCell).join(',')).join('\r\n');
+  downloadFile('template-pelanggan-berkat-mandiri.csv', csv, 'text/csv;charset=utf-8');
+  toast('Template Excel (.csv) berhasil diunduh');
+}
+
+function openBulkImportModal() {
+  const body = `
+    <div style="background:var(--primary-soft);border:1px solid #bae6fd;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12.5px">
+      <div style="font-weight:700;color:var(--primary-dark);margin-bottom:4px">Langkah Cepat Import Bulk</div>
+      <div>1. Unduh template, isi data warga di Excel / WPS Office / Google Sheets.</div>
+      <div>2. Simpan sebagai <b>CSV UTF-8 (.csv)</b> lalu unggah di bawah — atau langsung <i>copy-paste</i> baris dari Excel.</div>
+      <div style="margin-top:8px">
+        <button type="button" class="btn btn-primary btn-sm" onclick="downloadCustomerTemplate()">Download Template (.csv)</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Pilih File (.csv atau .xls tabel HTML)</label>
+      <input type="file" class="input" id="bulkFileInput" accept=".csv,.txt,.xls,.xlsx" onchange="handleBulkFile(event)" style="padding:7px">
+      <div class="help-text">Format kolom: ID, Nama, No WA, Wilayah, No Meter, Golongan (RT/NIAGA/SOSIAL), Meter Awal, Status.</div>
+    </div>
+
+    <div class="field">
+      <label>Atau Paste Langsung dari Excel / Spreadsheet</label>
+      <textarea class="textarea" id="bulkPasteInput" rows="5" placeholder="Contoh:&#10;P-101	Budi Santoso	08123456789	RT 01	M-101	RT	10.5	aktif" style="font-family:monospace;font-size:11.5px"></textarea>
+    </div>
+
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;margin-bottom:6px">
+      <input type="checkbox" id="bulkUpdateExisting" checked>
+      <span>Perbarui data jika ID Pelanggan sudah ada (jika tidak dicentang, dilewati)</span>
+    </label>
+    <div id="bulkPreviewInfo" class="help-text" style="font-weight:700;color:var(--primary-dark)"></div>
+  `;
+  const foot = `
+    <button class="btn btn-outline" onclick="closeModal()">Batal</button>
+    <button class="btn btn-success" onclick="processBulkPaste()">Import Sekarang</button>
+  `;
+  openModal('Import Bulk Pelanggan (Excel)', body, foot);
+}
+
+function parseDelimitedLine(line, delim) {
+  const out = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === delim && !inQuotes) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function parseBulkRowsFromText(raw) {
+  const text = String(raw || '').replace(/^\uFEFF/, '').trim();
+  if (!text) return [];
+  // Deteksi tabel HTML (.xls dari Excel/Export)
+  if (/<table[\s>]/i.test(text)) {
+    const doc = new DOMParser().parseFromString(text, 'text/html');
+    const trs = [...doc.querySelectorAll('tr')];
+    return trs.map(tr => [...tr.querySelectorAll('th,td')].map(td => (td.textContent || '').trim())).filter(r => r.some(Boolean));
+  }
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return [];
+  const first = lines[0];
+  let delim = ',';
+  const tabs = (first.match(/\t/g) || []).length;
+  const semis = (first.match(/;/g) || []).length;
+  const commas = (first.match(/,/g) || []).length;
+  if (tabs >= semis && tabs >= commas && tabs > 0) delim = '\t';
+  else if (semis > commas) delim = ';';
+  return lines.map(l => parseDelimitedLine(l, delim));
+}
+
+function normalizeTariffKey(val) {
+  const v = String(val || '').trim().toUpperCase();
+  if (v.includes('NIAGA') || v.includes('USAHA') || v.includes('TOKO') || v.includes('WARUNG')) return 'NIAGA';
+  if (v.includes('SOSIAL') || v.includes('MASJID') || v.includes('MUSHOLA') || v.includes('GEREJA')) return 'SOSIAL';
+  return 'RT';
+}
+
+function handleBulkFile(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith('.xlsx')) {
+    toast('Simpan file .xlsx sebagai CSV (.csv) atau copy-paste baris ke kotak di bawah', 'err');
+    document.getElementById('bulkPreviewInfo').textContent = 'File .xlsx belum bisa dibaca offline — silakan Save As ke CSV (.csv) di Excel.';
+    e.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const content = String(reader.result || '');
+    const rows = parseBulkRowsFromText(content);
+    window._bulkLoadedRows = rows;
+    const dataCount = rows.length && /nama|id\s*pel/i.test((rows[0] || []).join(' ')) ? rows.length - 1 : rows.length;
+    document.getElementById('bulkPreviewInfo').textContent = dataCount > 0 ? `Terbaca ${dataCount} baris data dari ${file.name}. Klik Import Sekarang.` : 'File kosong atau format tidak terbaca.';
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+function processBulkPaste() {
+  const pasteText = (document.getElementById('bulkPasteInput').value || '').trim();
+  const rows = pasteText ? parseBulkRowsFromText(pasteText) : (window._bulkLoadedRows || []);
+  if (!rows.length) {
+    toast('Pilih file CSV/XLS atau tempel data dari Excel terlebih dahulu', 'err');
+    return;
+  }
+  const updateExisting = !!document.getElementById('bulkUpdateExisting').checked;
+  let startIdx = 0;
+  if (rows[0] && /nama|id\s*pel|wilayah/i.test(rows[0].join(' '))) startIdx = 1;
+
+  let added = 0, updated = 0, skipped = 0;
+  for (let i = startIdx; i < rows.length; i++) {
+    const col = rows[i];
+    if (!col || !col.some(Boolean)) { skipped++; continue; }
+    let id = String(col[0] || '').trim();
+    const name = String(col[1] || '').trim();
+    if (!name) { skipped++; continue; }
+    const phone = String(col[2] || '').trim();
+    const region = String(col[3] || '').trim() || 'Umum';
+    const meterNo = String(col[4] || '').trim();
+    const tariff = normalizeTariffKey(col[5]);
+    const initMeter = Math.max(0, round2(String(col[6] || '0').replace(',', '.')));
+    const statusRaw = String(col[7] || 'aktif').trim().toLowerCase();
+    const status = (statusRaw.includes('non') || statusRaw.includes('tidak')) ? 'nonaktif' : 'aktif';
+
+    if (!id) id = nextCustomerId();
+    const existing = state.customers.find(x => x.id.toLowerCase() === id.toLowerCase());
+    if (existing) {
+      if (updateExisting) {
+        Object.assign(existing, { name, phone, region, meterNo, tariff, initMeter, status });
+        updated++;
+      } else {
+        skipped++;
+      }
+    } else {
+      state.customers.push({ id, name, phone, region, meterNo, tariff, initMeter, status });
+      added++;
+    }
+  }
+  window._bulkLoadedRows = null;
+  saveState();
+  syncDropdowns();
+  closeModal();
+  renderCurrentView();
+  toast(`Import selesai: +${added} baru, ${updated} diperbarui, ${skipped} dilewati`);
 }
 
 // === BUKU KAS ===
@@ -2510,9 +2947,9 @@ function deleteCash(id) {
 function renderSettings() {
   const s = state.settings;
   document.getElementById('setUnitName').value = s.unitName || '';
-  document.getElementById('setUnitSub').value = s.unitSub || '';
   document.getElementById('setAddress').value = s.address || '';
   document.getElementById('setPhone').value = s.phone || '';
+  document.getElementById('setBankAccount').value = s.bankAccount || '';
   document.getElementById('setFooter').value = s.footer || '';
   document.getElementById('setDefaultFine').value = s.defaultFine || 0;
   document.getElementById('setDueDay').value = s.dueDay || 20;
@@ -2537,9 +2974,9 @@ function saveSettings(e) {
   e.preventDefault();
   const s = state.settings;
   s.unitName = document.getElementById('setUnitName').value.trim() || 'KPSPAMS';
-  s.unitSub = document.getElementById('setUnitSub').value.trim();
   s.address = document.getElementById('setAddress').value.trim();
   s.phone = document.getElementById('setPhone').value.trim();
+  s.bankAccount = document.getElementById('setBankAccount').value.trim();
   s.footer = document.getElementById('setFooter').value.trim();
   s.defaultFine = Math.max(0, Number(document.getElementById('setDefaultFine').value) || 0);
   s.dueDay = Math.min(28, Math.max(1, Number(document.getElementById('setDueDay').value) || 20));
@@ -3095,7 +3532,7 @@ function buildReportHTML(ds) {
     <div class="report-print-doc">
       <div class="rp-kop">
         <h2>${esc(state.settings.unitName)}</h2>
-        <p>${esc(state.settings.unitSub)} • ${esc(state.settings.address)} • WA: ${esc(state.settings.phone || '-')}</p>
+        <p>${esc(state.settings.address)} • WA Admin: ${esc(state.settings.phone || '-')}</p>
         <p style="margin-top:4px;font-weight:700">LAPORAN TAGIHAN PELANGGAN (${esc(ds.label).toUpperCase()}) — ${statusText.toUpperCase()}</p>
       </div>
       <div class="rp-sum">
