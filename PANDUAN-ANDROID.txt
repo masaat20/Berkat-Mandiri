@@ -1,0 +1,52 @@
+========================================================
+PANDUAN PAKET ANDROID OFFLINE - PAMSMAS CMS
+========================================================
+
+Isi Paket:
+- index.html      : Aplikasi utama (100% offline, database lokal IndexedDB + LocalStorage)
+- manifest.json   : Konfigurasi PWA (ikon & tampilan layar penuh Android)
+- sw.js           : Service Worker untuk cache offline otomatis
+- icon.svg        : Ikon aplikasi
+
+Akun Login Default (PIN: 1234):
+- admin     (akses penuh, kelola tarif 2 tingkat, kelola user)
+- petugas   (Beranda, Catat Meter, Tagihan & Kasir)
+- bendahara (Beranda, Tagihan/Kasir, Laporan PDF/Excel, Buku Kas, Backup)
+
+--------------------------------------------------------
+CARA 1: LANGSUNG PAKAI DI ANDROID (TANPA BUILD APK)
+--------------------------------------------------------
+1. Ekstrak ZIP ini, lalu salin file index.html ke memori HP Android.
+2. Buka index.html menggunakan Google Chrome Android.
+3. Agar tampil seperti aplikasi, Anda juga bisa meng-host folder ini secara
+   gratis (misalnya Netlify Drop / GitHub Pages), buka sekali di Chrome,
+   lalu ketuk menu titik tiga -> "Tambahkan ke Layar Utama" (Install App).
+   Setelah terinstal, aplikasi berjalan 100% offline tanpa kuota internet.
+
+--------------------------------------------------------
+CARA 2: BUNGKUS JADI FILE .APK ANDROID
+--------------------------------------------------------
+Pilih salah satu:
+A. Website 2 APK Builder (Windows, paling cepat):
+   - Pilih mode "Local HTML Website".
+   - Arahkan ke folder hasil ekstrak ZIP ini (pastikan index.html ada di dalam).
+   - Aktifkan "Enable JavaScript", "DOM Storage / LocalStorage", dan "File Upload/Download".
+   - Klik Generate APK.
+
+B. Capacitor / Android Studio (untuk developer):
+   - Buat project Capacitor baru dan salin isi folder ini ke folder webDir (www/).
+   - Jalankan: npx cap add android && npx cap copy android && npx cap open android
+   - Build -> Generate Signed APK di Android Studio.
+
+--------------------------------------------------------
+BACKUP & RESTORE KE GOOGLE DRIVE / LOKAL
+--------------------------------------------------------
+1. Buka menu "Backup & Export" di dalam aplikasi.
+2. Untuk menyimpan ke Google Drive dari HP Android:
+   - Ketuk "Simpan ke Google Drive".
+   - Pada menu Berbagi Android, pilih ikon "Google Drive", pilih folder, lalu Simpan.
+   - Atau ketuk "Download Lokal (.json)" untuk menyimpan ke memori HP.
+3. Untuk Restore (misal ganti HP):
+   - Ketuk "Restore dari Lokal / Drive".
+   - Pilih file backup-pamsmas-YYYY-MM-DD.json dari Memori HP atau Google Drive.
+   - Seluruh data pelanggan, meter, tagihan, kas, tarif, dan user langsung kembali.

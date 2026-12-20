@@ -1,0 +1,18 @@
+{
+  "name": "PAMSMAS Offline - CMS Tagihan Air",
+  "short_name": "PAMSMAS",
+  "description": "Aplikasi CMS tagihan air PAMSIMAS/KPSPAMS 100% offline dengan database lokal IndexedDB, login role, dan backup Google Drive.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0284c7",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
