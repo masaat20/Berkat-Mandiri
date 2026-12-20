@@ -1946,7 +1946,7 @@ function recalcEditMeterModal(tariffKey, fine, disc) {
   const net = Math.max(0, calc.total + fine - disc);
   el.innerHTML = `
     <div>Pemakaian: <b>${fmtM3(usage)} m³</b></div>
-    <div>Abonemen ${rp(calc.abonemen)} + Normal (${fmtM3(calc.b1)}m³) ${rp(calc.cost1)} + Progresif (${fmtM3(calc.b2)}m³) ${rp(calc.cost2)}</div>
+    <div>Normal (${fmtM3(calc.b1)}m³) ${rp(calc.cost1)} + Progresif (${fmtM3(calc.b2)}m³) ${rp(calc.cost2)} + Abonemen ${rp(calc.abonemen)}</div>
     <div style="margin-top:4px;font-weight:800;color:var(--primary-dark)">Total Tagihan Baru: ${rp(net)}</div>
   `;
 }
@@ -2230,8 +2230,9 @@ function getTierBreakdown(r, c) {
 
 function formatBreakdownInline(r, c) {
   const bd = getTierBreakdown(r, c);
-  let txt = `Abonemen ${rp(bd.abonemen)} + Normal (${fmtM3(bd.b1)}m³) ${rp(bd.cost1)}`;
+  let txt = `Normal (${fmtM3(bd.b1)}m³) ${rp(bd.cost1)}`;
   if (bd.b2 > 0) txt += ` + Progresif (${fmtM3(bd.b2)}m³) ${rp(bd.cost2)}`;
+  txt += ` + Abonemen ${rp(bd.abonemen)}`;
   return txt;
 }
 
@@ -2259,9 +2260,9 @@ function buildThermal58Text(r, c) {
     padRow32(c.id + ' ' + String(c.name || '').slice(0, 18), String(c.region || '').slice(0, 6)),
     padRow32(formatPeriod(r.period), `${fmtM3(r.prev)}-${fmtM3(r.curr)} (${fmtM3(r.usage)}m3)`),
     line,
-    padRow32('Abonemen', rp(bd.abonemen)),
     padRow32(`Normal ${fmtM3(bd.b1)}m3`, rp(bd.cost1)),
-    padRow32(`Progresif ${fmtM3(bd.b2)}m3`, rp(bd.cost2))
+    padRow32(`Progresif ${fmtM3(bd.b2)}m3`, rp(bd.cost2)),
+    padRow32('Abonemen', rp(bd.abonemen))
   ];
   if (Number(r.fine) > 0) out.push(padRow32('Denda', rp(r.fine)));
   if (Number(r.discount) > 0) out.push(padRow32('Potongan', '-' + rp(r.discount)));
@@ -2303,9 +2304,9 @@ function buildReceiptText(r, c) {
     `Periode   : ${formatPeriod(r.period)}`,
     `Meter     : ${fmtM3(r.prev)} -> ${fmtM3(r.curr)} (${fmtM3(r.usage)} m3)`,
     '------------------------------',
-    `Abonemen  : ${rp(bd.abonemen)}`,
     `Biaya Normal (${fmtM3(bd.b1)}m3) : ${rp(bd.cost1)}`,
-    `Progresif (${fmtM3(bd.b2)}m3)    : ${rp(bd.cost2)}`
+    `Progresif (${fmtM3(bd.b2)}m3)    : ${rp(bd.cost2)}`,
+    `Abonemen  : ${rp(bd.abonemen)}`
   ];
   if (Number(r.fine) > 0) lines.push(`Denda     : ${rp(r.fine)}`);
   if (Number(r.discount) > 0) lines.push(`Potongan  : -${rp(r.discount)}`);
@@ -2347,9 +2348,9 @@ function buildReceiptHtml(r, c) {
       <div class="rc-row"><span>${esc(c.id)} ${esc(String(c.name||'').slice(0,18))}</span><span>${esc(c.region)}</span></div>
       <div class="rc-row"><span>Meter ${fmtM3(r.prev)}→${fmtM3(r.curr)}</span><span>${fmtM3(r.usage)} m³</span></div>
       <div class="rc-line"></div>
-      <div class="rc-row"><span>Abonemen</span><span>${rp(bd.abonemen)}</span></div>
       <div class="rc-row"><span>Normal (${fmtM3(bd.b1)}m³)</span><span>${rp(bd.cost1)}</span></div>
       <div class="rc-row"><span>Progresif (${fmtM3(bd.b2)}m³)</span><span>${rp(bd.cost2)}</span></div>
+      <div class="rc-row"><span>Abonemen</span><span>${rp(bd.abonemen)}</span></div>
       ${Number(r.fine) > 0 ? `<div class="rc-row"><span>Denda</span><span>${rp(r.fine)}</span></div>` : ''}
       ${Number(r.discount) > 0 ? `<div class="rc-row"><span>Potongan</span><span>-${rp(r.discount)}</span></div>` : ''}
       ${prevUnpaid.map(p => `<div class="rc-row"><span>Tunggak ${shortPeriod(p.period)}</span><span>${rp(p.total)}</span></div>`).join('')}
