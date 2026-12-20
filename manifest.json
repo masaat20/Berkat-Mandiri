@@ -1,7 +1,7 @@
 {
-  "name": "PAMSMAS Offline - CMS Tagihan Air",
-  "short_name": "PAMSMAS",
-  "description": "Aplikasi CMS tagihan air PAMSIMAS/KPSPAMS 100% offline dengan database lokal IndexedDB, login role, dan backup Google Drive.",
+  "name": "BERKAT MANDIRI - CMS Tagihan Air",
+  "short_name": "BERKAT MANDIRI",
+  "description": "Aplikasi CMS tagihan air BERKAT MANDIRI offline/online dengan database lokal IndexedDB, login role, sinkronisasi buku kas & laporan, dan backup Google Drive.",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",

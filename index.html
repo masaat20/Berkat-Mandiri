@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>BERKAT MANDIRI</title>
+<title>BERKAT MANDIRI — CMS Tagihan Air Desa</title>
 <meta name="theme-color" content="#0284c7">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="PAMSMAS Offline">
+<meta name="apple-mobile-web-app-title" content="BERKAT MANDIRI">
 <style>
   :root {
     --primary: #0284c7;
@@ -623,7 +623,7 @@
     <div class="brand">
       <div class="brand-icon" id="brandIcon"></div>
       <div>
-        <div class="brand-title" id="sideUnitName">PAMSMAS Offline</div>
+        <div class="brand-title" id="sideUnitName">BERKAT MANDIRI</div>
         <div class="brand-sub" id="sideUnitSub">CMS Tagihan Air Desa</div>
       </div>
     </div>
@@ -676,7 +676,7 @@
       <div class="topbar-left">
         <div class="topbar-logo" id="topLogo"></div>
         <div style="min-width:0">
-          <div class="topbar-title" id="topUnitName">KPSPAMS Tirta Jaya</div>
+          <div class="topbar-title" id="topUnitName">BERKAT MANDIRI</div>
           <div class="topbar-sub" id="topUnitSub">PAMSIMAS Offline CMS</div>
         </div>
       </div>
@@ -935,12 +935,21 @@
 
         <div class="sum-bar" id="cashSummary"></div>
 
+        <div id="cashSyncBanner" style="margin-bottom:10px;padding:9px 12px;border-radius:10px;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#dcfce7;color:#166534;border:1px solid #86efac">
+          <span id="cashSyncText">Status sinkronisasi: memuat...</span>
+          <button class="btn btn-outline btn-sm" style="padding:4px 9px;font-size:11.5px;background:#fff" onclick="manualSyncCashbook()">Sinkronkan Ulang</button>
+        </div>
+
         <div class="toolbar">
           <select id="cashTypeFilter" class="select select-auto" onchange="renderCashbook()">
             <option value="">Semua Transaksi</option>
             <option value="in">Pemasukan</option>
             <option value="out">Pengeluaran</option>
           </select>
+          <div class="search-wrap">
+            <span data-ico="search"></span>
+            <input type="search" id="cashSearch" class="input" placeholder="Cari kategori / keterangan..." oninput="renderCashbook()">
+          </div>
           <button class="btn btn-outline btn-sm" onclick="exportCashCSV()">Export CSV Kas</button>
         </div>
 
@@ -1029,10 +1038,39 @@
         </div>
 
         <div class="card" style="margin-bottom:12px;background:var(--primary-soft);border-color:#bae6fd">
-          <div class="card-title" style="margin-bottom:6px">Status Database Lokal Perangkat</div>
+          <div class="card-title" style="margin-bottom:6px">Status Database Lokal &amp; Cloud</div>
           <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:#0f172a">
-            <div>Penyimpanan: <b id="dbEngineLabel">IndexedDB + LocalStorage</b></div>
+            <div>Penyimpanan lokal: <b id="dbEngineLabel">IndexedDB + LocalStorage</b></div>
             <div>Backup terakhir: <b id="lastBackupLabel">Belum pernah</b></div>
+            <div>Sinkron Cloud GDrive: <b id="cloudStatusLabel">Belum dihubungkan</b></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:12px">
+          <div class="card-title">
+            <span>Autosave &amp; Auto-Restore Cloud Google Drive (Opsional)</span>
+            <button type="button" class="btn btn-soft btn-sm" onclick="openGasGuideModal()">Lihat Kode Setup</button>
+          </div>
+          <p class="help-text" style="margin-top:-4px;margin-bottom:10px">
+            Hubungkan ke <b>Google Apps Script Web App</b> milik Anda sendiri (gratis) agar setiap perubahan otomatis tersimpan ke file <code>pamsmas-cloud-backup.json</code> di Google Drive, dan bisa otomatis ditarik kembali meski cache/history browser terhapus.
+          </p>
+          <div class="field-row" style="align-items:end">
+            <div class="field" style="margin-bottom:0">
+              <label>URL Web App Google Apps Script</label>
+              <input class="input" id="cloudUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label>Autosave Otomatis</label>
+              <select class="select" id="cloudAutoSelect">
+                <option value="on">Aktif (Simpan otomatis saat ada perubahan)</option>
+                <option value="off">Manual saja</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+            <button class="btn btn-primary btn-sm" onclick="saveCloudConfig()">Simpan Pengaturan Cloud</button>
+            <button class="btn btn-success btn-sm" onclick="pushToCloud(true)">Simpan ke Cloud Sekarang</button>
+            <button class="btn btn-outline btn-sm" onclick="pullFromCloud(true)">Ambil Data Terakhir dari Cloud</button>
           </div>
         </div>
 
@@ -1114,7 +1152,7 @@
   <div class="login-card">
     <div class="login-brand">
       <div class="login-logo" id="loginLogo"></div>
-      <h1 class="login-title" id="loginUnitName">KPSPAMS Tirta Jaya</h1>
+      <h1 class="login-title" id="loginUnitName">BERKAT MANDIRI</h1>
       <div class="login-sub">Silakan masuk sesuai peran akun Anda</div>
     </div>
     <form onsubmit="handleLogin(event)">
@@ -1173,7 +1211,7 @@ function getDemoData() {
   const period = getCurrentPeriod();
   return {
     settings: {
-      unitName: 'KPSPAMS Tirta Jaya',
+      unitName: 'BERKAT MANDIRI',
       unitSub: 'Desa Sukamaju • Contoh Data',
       address: 'Jl. Balai Desa No. 12, Kec. Sukamaju',
       phone: '081234567890',
@@ -1244,6 +1282,7 @@ function ensureDefaults(parsed) {
   if (!Array.isArray(parsed.users) || !parsed.users.length) {
     parsed.users = getDemoData().users;
   }
+  if (parsed && parsed.settings && parsed.settings.unitName === 'KPSPAMS Tirta Jaya') parsed.settings.unitName = 'BERKAT MANDIRI';
   if (!Array.isArray(parsed.cashbook)) parsed.cashbook = [];
   if (!Array.isArray(parsed.readings)) parsed.readings = [];
   return parsed;
@@ -1321,7 +1360,83 @@ async function idbLoad() {
   });
 }
 
-function saveState() {
+// Jika Anda ingin URL Web App Google Apps Script langsung tertanam setelah clear cache,
+// isi URL di bawah ini (atau atur lewat menu Backup & Export).
+const DEFAULT_CLOUD_SYNC_URL = '';
+const CLOUD_CFG_KEY = 'pamsmas_cloud_cfg_v1';
+let cloudPushTimer = null;
+
+function getCloudCfg() {
+  try {
+    const raw = localStorage.getItem(CLOUD_CFG_KEY);
+    if (raw) {
+      const c = JSON.parse(raw);
+      if (c && typeof c === 'object') return c;
+    }
+  } catch (e) {}
+  const fromState = (state && state.settings && state.settings.cloudUrl) || DEFAULT_CLOUD_SYNC_URL;
+  return { url: fromState || '', auto: state && state.settings && state.settings.cloudAuto !== false };
+}
+
+function saveCloudCfgLocal(cfg) {
+  try { localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+}
+
+function reconcileDataSync() {
+  if (!Array.isArray(state.customers)) state.customers = [];
+  if (!Array.isArray(state.readings)) state.readings = [];
+  if (!Array.isArray(state.cashbook)) state.cashbook = [];
+
+  const custMap = new Map(state.customers.map(c => [c.id, c]));
+  // Hapus reading milik pelanggan yang sudah terhapus
+  state.readings = state.readings.filter(r => custMap.has(r.customerId));
+
+  const paidMap = new Map();
+  state.readings.forEach(r => {
+    if (r.status === 'paid') paidMap.set(r.id, r);
+  });
+
+  // Hapus entri Buku Kas yang refId-nya sudah tidak lunas / sudah dihapus
+  state.cashbook = state.cashbook.filter(k => !k.refId || paidMap.has(k.refId));
+
+  // Pastikan setiap tagihan lunas punya tepat 1 entri pemasukan sinkron di Buku Kas
+  const seenRef = new Set();
+  state.cashbook.forEach(k => {
+    if (k.refId && paidMap.has(k.refId)) {
+      if (seenRef.has(k.refId)) {
+        k._dup = true;
+      } else {
+        seenRef.add(k.refId);
+        const r = paidMap.get(k.refId);
+        const c = custMap.get(r.customerId) || { id: r.customerId, name: r.customerId };
+        k.type = 'in';
+        k.category = 'Tagihan Air';
+        k.amount = Number(r.total) || 0;
+        k.desc = `Pembayaran ${c.id} ${c.name} (${r.period})`;
+        if (r.paidAt) k.date = String(r.paidAt).slice(0, 10);
+      }
+    }
+  });
+  state.cashbook = state.cashbook.filter(k => !k._dup);
+
+  paidMap.forEach((r, rid) => {
+    if (!seenRef.has(rid)) {
+      const c = custMap.get(r.customerId) || { id: r.customerId, name: r.customerId };
+      state.cashbook.push({
+        id: 'K-' + rid,
+        date: (r.paidAt || new Date().toISOString()).slice(0, 10),
+        type: 'in',
+        category: 'Tagihan Air',
+        desc: `Pembayaran ${c.id} ${c.name} (${r.period})`,
+        amount: Number(r.total) || 0,
+        refId: rid
+      });
+    }
+  });
+}
+
+function saveState(skipCloud) {
+  reconcileDataSync();
   state._updatedAt = new Date().toISOString();
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1329,6 +1444,14 @@ function saveState() {
     toast('Gagal menyimpan ke penyimpanan lokal', 'err');
   }
   idbSave(state);
+
+  if (!skipCloud) {
+    const cfg = getCloudCfg();
+    if (cfg.url && cfg.auto) {
+      clearTimeout(cloudPushTimer);
+      cloudPushTimer = setTimeout(() => { pushToCloud(false); }, 2500);
+    }
+  }
 }
 
 // === Helpers ===
@@ -1480,9 +1603,9 @@ function syncDropdowns() {
 }
 
 function renderBrand() {
-  document.getElementById('sideUnitName').textContent = state.settings.unitName || 'PAMSMAS Offline';
+  document.getElementById('sideUnitName').textContent = state.settings.unitName || 'BERKAT MANDIRI';
   document.getElementById('sideUnitSub').textContent = state.settings.unitSub || 'CMS Tagihan Air';
-  document.getElementById('topUnitName').textContent = state.settings.unitName || 'PAMSMAS Offline';
+  document.getElementById('topUnitName').textContent = state.settings.unitName || 'BERKAT MANDIRI';
   document.getElementById('topUnitSub').textContent = state.settings.unitSub || 'CMS Tagihan Air';
 }
 
@@ -2166,8 +2289,10 @@ function confirmDeleteCustomer(id) {
   );
 }
 function deleteCustomer(id) {
+  const removedReadIds = new Set(state.readings.filter(r => r.customerId === id).map(r => r.id));
   state.customers = state.customers.filter(c => c.id !== id);
   state.readings = state.readings.filter(r => r.customerId !== id);
+  state.cashbook = state.cashbook.filter(k => !removedReadIds.has(k.refId));
   saveState();
   closeModal();
   syncDropdowns();
@@ -2201,11 +2326,38 @@ function openHistoryModal(custId) {
 }
 
 // === BUKU KAS ===
+function manualSyncCashbook() {
+  reconcileDataSync();
+  saveState();
+  renderCashbook();
+  toast('Buku kas disinkronkan dengan tagihan & laporan');
+}
+
 function renderCashbook() {
   const f = document.getElementById('cashTypeFilter').value;
+  const q = ((document.getElementById('cashSearch') || {}).value || '').trim().toLowerCase();
   const totIn = state.cashbook.filter(k => k.type === 'in').reduce((s, k) => s + (Number(k.amount) || 0), 0);
   const totOut = state.cashbook.filter(k => k.type === 'out').reduce((s, k) => s + (Number(k.amount) || 0), 0);
   const saldo = totIn - totOut;
+
+  // Hitung kecocokan dengan total tagihan Lunas di Laporan
+  const paidBillsTotal = state.readings.filter(r => r.status === 'paid').reduce((s, r) => s + (Number(r.total) || 0), 0);
+  const cashBillsTotal = state.cashbook.filter(k => !!k.refId && k.type === 'in').reduce((s, k) => s + (Number(k.amount) || 0), 0);
+  const banner = document.getElementById('cashSyncBanner');
+  const syncText = document.getElementById('cashSyncText');
+  if (banner && syncText) {
+    if (Math.round(paidBillsTotal) === Math.round(cashBillsTotal)) {
+      banner.style.background = '#dcfce7';
+      banner.style.color = '#166534';
+      banner.style.borderColor = '#86efac';
+      syncText.textContent = `Sinkron ✓ — Total Tagihan Lunas & Laporan: ${rp(paidBillsTotal)} (cocok dengan Buku Kas)`;
+    } else {
+      banner.style.background = '#fef3c7';
+      banner.style.color = '#92400e';
+      banner.style.borderColor = '#fcd34d';
+      syncText.textContent = `Perlu sinkron: Tagihan Lunas ${rp(paidBillsTotal)} vs Kas ${rp(cashBillsTotal)}`;
+    }
+  }
 
   document.getElementById('cashSummary').innerHTML = `
     <div><div class="sum-lbl">Pemasukan</div><div class="sum-val" style="color:var(--success)">${rp(totIn)}</div></div>
@@ -2214,7 +2366,7 @@ function renderCashbook() {
   `;
 
   const rows = state.cashbook
-    .filter(k => !f || k.type === f)
+    .filter(k => (!f || k.type === f) && (!q || `${k.category} ${k.desc} ${k.date}`.toLowerCase().includes(q)))
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.id).localeCompare(String(a.id)));
 
   const el = document.getElementById('cashList');
@@ -2224,20 +2376,21 @@ function renderCashbook() {
   }
   el.innerHTML = `
     <table class="clean-tbl">
-      <thead><tr><th>Tanggal</th><th>Kategori / Keterangan</th><th class="text-right">Nominal</th><th style="width:52px"></th></tr></thead>
+      <thead><tr><th>Tanggal</th><th>Kategori / Keterangan</th><th class="text-right">Nominal</th><th class="text-right" style="width:118px">Aksi</th></tr></thead>
       <tbody>
         ${rows.map(k => `
           <tr>
             <td style="white-space:nowrap">${esc(k.date)}</td>
             <td>
-              <div style="font-weight:700">${esc(k.category)}</div>
+              <div style="font-weight:700">${esc(k.category)} ${k.refId ? '<span class="badge badge-info" style="font-size:10px;padding:1px 6px">Tagihan</span>' : ''}</div>
               <div style="font-size:11.5px;color:var(--text-muted)">${esc(k.desc)}</div>
             </td>
             <td class="text-right" style="font-weight:800;white-space:nowrap;color:${k.type === 'in' ? 'var(--success)' : 'var(--danger)'}">
               ${k.type === 'in' ? '+' : '-'}${rp(k.amount)}
             </td>
-            <td class="text-right">
-              ${k.refId ? '' : `<button class="btn btn-outline btn-sm" style="color:var(--danger);padding:4px 7px" onclick="deleteCash('${esc(k.id)}')" title="Hapus">&times;</button>`}
+            <td class="text-right" style="white-space:nowrap">
+              <button class="btn btn-outline btn-sm" style="padding:4px 8px" onclick="openCashModal('${esc(k.id)}')">Edit</button>
+              <button class="btn btn-outline btn-sm" style="color:var(--danger);padding:4px 8px" onclick="confirmDeleteCash('${esc(k.id)}')">Hapus</button>
             </td>
           </tr>
         `).join('')}
@@ -2246,61 +2399,111 @@ function renderCashbook() {
   `;
 }
 
-function openCashModal() {
+function openCashModal(editId) {
+  const k = editId ? state.cashbook.find(x => x.id === editId) : null;
+  const isLinked = !!(k && k.refId);
   const today = new Date().toISOString().slice(0, 10);
   const body = `
+    ${isLinked ? `<div style="background:#fef3c7;border:1px solid #fcd34d;color:#92400e;border-radius:9px;padding:9px 11px;font-size:12px;margin-bottom:10px">
+      Transaksi ini terhubung ke pembayaran tagihan pelanggan. Mengubah <b>Nominal / Tanggal</b> akan otomatis memperbarui Tagihan &amp; Laporan.
+    </div>` : ''}
     <div class="field-row">
       <div class="field">
         <label>Jenis Transaksi</label>
-        <select class="select" id="kType">
-          <option value="in">Pemasukan (+)</option>
-          <option value="out">Pengeluaran (-)</option>
+        <select class="select" id="kType" ${isLinked ? 'disabled style="background:#f1f5f9"' : ''}>
+          <option value="in" ${(k?.type || 'in') === 'in' ? 'selected' : ''}>Pemasukan (+)</option>
+          <option value="out" ${k?.type === 'out' ? 'selected' : ''}>Pengeluaran (-)</option>
         </select>
       </div>
       <div class="field">
         <label>Tanggal</label>
-        <input type="date" class="input" id="kDate" value="${today}">
+        <input type="date" class="input" id="kDate" value="${esc(k?.date || today)}">
       </div>
     </div>
     <div class="field">
       <label>Kategori</label>
-      <input class="input" id="kCat" placeholder="Contoh: Pasang Baru / Listrik Pompa / Perawatan">
+      <input class="input" id="kCat" value="${esc(k?.category || '')}" placeholder="Contoh: Pasang Baru / Listrik Pompa / Perawatan" ${isLinked ? 'readonly style="background:#f1f5f9"' : ''}>
     </div>
     <div class="field">
       <label>Keterangan</label>
-      <input class="input" id="kDesc" placeholder="Detail singkat transaksi">
+      <input class="input" id="kDesc" value="${esc(k?.desc || '')}" placeholder="Detail singkat transaksi">
     </div>
     <div class="field">
       <label>Nominal (Rp)</label>
-      <input type="number" min="0" class="input" id="kAmount" placeholder="0">
+      <input type="number" min="0" class="input" id="kAmount" value="${k ? k.amount : ''}" placeholder="0">
     </div>
   `;
   const foot = `
     <button class="btn btn-outline" onclick="closeModal()">Batal</button>
-    <button class="btn btn-primary" onclick="saveCash()">Simpan Transaksi</button>
+    <button class="btn btn-primary" onclick="saveCash(${k ? `'${esc(k.id)}'` : 'null'})">${k ? 'Simpan Perubahan' : 'Simpan Transaksi'}</button>
   `;
-  openModal('Catat Transaksi Buku Kas', body, foot);
+  openModal(k ? 'Edit Transaksi Buku Kas' : 'Catat Transaksi Buku Kas', body, foot);
 }
 
-function saveCash() {
-  const type = document.getElementById('kType').value;
+function saveCash(editId) {
+  const typeEl = document.getElementById('kType');
+  const type = typeEl ? typeEl.value : 'in';
   const date = document.getElementById('kDate').value || new Date().toISOString().slice(0, 10);
   const category = (document.getElementById('kCat').value || '').trim() || (type === 'in' ? 'Pemasukan Lain' : 'Pengeluaran');
   const desc = (document.getElementById('kDesc').value || '').trim() || '-';
   const amount = Math.round(Number(document.getElementById('kAmount').value) || 0);
   if (amount <= 0) { toast('Nominal harus lebih dari 0', 'err'); return; }
-  state.cashbook.push({ id: 'K-' + Date.now(), date, type, category, desc, amount, refId: null });
+
+  if (editId) {
+    const k = state.cashbook.find(x => x.id === editId);
+    if (!k) return;
+    k.date = date;
+    k.desc = desc;
+    k.amount = amount;
+    if (!k.refId) {
+      k.type = type;
+      k.category = category;
+    } else {
+      // Sinkronkan perubahan ke data tagihan & laporan
+      const r = state.readings.find(x => x.id === k.refId);
+      if (r) {
+        r.total = amount;
+        r.paidAt = date + 'T12:00:00';
+      }
+    }
+    toast('Transaksi kas diperbarui & disinkronkan');
+  } else {
+    state.cashbook.push({ id: 'K-' + Date.now(), date, type, category, desc, amount, refId: null });
+    toast('Transaksi kas tersimpan');
+  }
   saveState();
   closeModal();
-  toast('Transaksi kas tersimpan');
-  renderCashbook();
+  renderCurrentView();
+}
+
+function confirmDeleteCash(id) {
+  const k = state.cashbook.find(x => x.id === id);
+  if (!k) return;
+  const msg = k.refId
+    ? `<p>Hapus transaksi <b>${esc(k.desc)} (${rp(k.amount)})</b>?</p><p class="help-text" style="color:var(--danger)">Karena transaksi ini berasal dari pembayaran tagihan, status tagihan pelanggan terkait akan otomatis dikembalikan menjadi <b>Belum Lunas</b> di Tagihan &amp; Laporan.</p>`
+    : `<p>Hapus transaksi <b>${esc(k.category)} — ${esc(k.desc)} (${rp(k.amount)})</b> dari Buku Kas?</p>`;
+  openModal('Hapus Transaksi Buku Kas?', msg,
+    `<button class="btn btn-outline" onclick="closeModal()">Batal</button>
+     <button class="btn btn-danger" onclick="deleteCash('${esc(k.id)}')">Ya, Hapus</button>`
+  );
 }
 
 function deleteCash(id) {
-  state.cashbook = state.cashbook.filter(k => k.id !== id);
+  const k = state.cashbook.find(x => x.id === id);
+  if (k && k.refId) {
+    const r = state.readings.find(x => x.id === k.refId);
+    if (r) {
+      r.status = 'unpaid';
+      r.paidAt = null;
+      r.payMethod = null;
+      r.cashIn = 0;
+    }
+  }
+  state.cashbook = state.cashbook.filter(x => x.id !== id);
   saveState();
-  toast('Transaksi dihapus');
-  renderCashbook();
+  closeModal();
+  toast(k && k.refId ? 'Transaksi dihapus & status tagihan jadi Belum Lunas' : 'Transaksi kas dihapus');
+  renderCurrentView();
 }
 
 // === PENGATURAN ===
@@ -2370,8 +2573,125 @@ function downloadFile(filename, content, mime) {
 function renderBackupStatus() {
   const eng = document.getElementById('dbEngineLabel');
   const lbl = document.getElementById('lastBackupLabel');
+  const cl = document.getElementById('cloudStatusLabel');
+  const cfg = getCloudCfg();
   if (eng) eng.textContent = idbAvailable ? 'IndexedDB + LocalStorage (Aktif)' : 'LocalStorage (Aktif)';
   if (lbl) lbl.textContent = state.lastBackupAt ? state.lastBackupAt.replace('T', ' ').slice(0, 16) : 'Belum pernah';
+  if (cl) cl.textContent = cfg.url ? (cfg.auto ? 'Aktif (Autosave)' : 'Terhubung (Manual)') : 'Belum dihubungkan';
+  const ui = document.getElementById('cloudUrlInput');
+  const ua = document.getElementById('cloudAutoSelect');
+  if (ui && !ui.value) ui.value = cfg.url || '';
+  if (ua) ua.value = cfg.auto ? 'on' : 'off';
+}
+
+function saveCloudConfig() {
+  const url = (document.getElementById('cloudUrlInput').value || '').trim();
+  const auto = document.getElementById('cloudAutoSelect').value === 'on';
+  if (url && !url.startsWith('https://script.google.com/')) {
+    toast('URL harus berasal dari https://script.google.com/...', 'err');
+    return;
+  }
+  state.settings.cloudUrl = url;
+  state.settings.cloudAuto = auto;
+  saveCloudCfgLocal({ url, auto });
+  saveState(true);
+  renderBackupStatus();
+  toast(url ? 'Pengaturan Cloud Google Drive disimpan' : 'Koneksi Cloud dinonaktifkan');
+}
+
+async function pushToCloud(showToast) {
+  const cfg = getCloudCfg();
+  if (!cfg.url) { if (showToast) toast('Isi URL Web App Google Apps Script dulu', 'err'); return false; }
+  if (!navigator.onLine) { if (showToast) toast('Sedang offline — autosave menunggu sinyal internet', 'err'); return false; }
+  try {
+    state.lastBackupAt = new Date().toISOString();
+    const res = await fetch(cfg.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(state)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    saveState(true);
+    renderBackupStatus();
+    if (showToast) toast('Database berhasil disimpan ke Google Drive');
+    return true;
+  } catch (e) {
+    if (showToast) toast('Gagal simpan ke Google Drive. Cek URL/izin Web App.', 'err');
+    return false;
+  }
+}
+
+async function pullFromCloud(showToast) {
+  const cfg = getCloudCfg();
+  if (!cfg.url) { if (showToast) toast('Isi URL Web App Google Apps Script dulu', 'err'); return false; }
+  if (!navigator.onLine) { if (showToast) toast('Sedang offline — tidak dapat mengambil data cloud', 'err'); return false; }
+  try {
+    const res = await fetch(cfg.url + (cfg.url.includes('?') ? '&' : '?') + 't=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data && data.settings && Array.isArray(data.customers)) {
+      state = ensureDefaults(data);
+      state.settings.cloudUrl = cfg.url;
+      state.settings.cloudAuto = cfg.auto;
+      reconcileDataSync();
+      saveState(true);
+      syncDropdowns();
+      renderCurrentView();
+      if (showToast) toast('Database terbaru berhasil diambil dari Google Drive');
+      return true;
+    }
+    if (showToast) toast('Belum ada file backup di Google Drive', 'err');
+    return false;
+  } catch (e) {
+    if (showToast) toast('Gagal mengambil data dari Google Drive', 'err');
+    return false;
+  }
+}
+
+function openGasGuideModal() {
+  const gasCode = `// Tempel kode ini di script.google.com
+// Lalu klik Deploy > New deployment > Web app
+// Execute as: Me | Who has access: Anyone
+const FILE_NAME = 'pamsmas-cloud-backup.json';
+
+function getOrCreateFile() {
+  const files = DriveApp.getFilesByName(FILE_NAME);
+  if (files.hasNext()) return files.next();
+  return DriveApp.createFile(FILE_NAME, '{}', MimeType.PLAIN_TEXT);
+}
+
+function doGet() {
+  const file = getOrCreateFile();
+  return ContentService.createTextOutput(file.getBlob().getDataAsString())
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  const file = getOrCreateFile();
+  file.setContent(e.postData.contents);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+  const body = `
+    <p class="help-text" style="margin-top:0;color:#334155">
+      1. Buka <b>script.google.com</b> → klik <b>Project Baru</b>.<br>
+      2. Hapus isi lama lalu tempel kode di bawah ini.<br>
+      3. Klik <b>Terapkan (Deploy) → Deployment baru → Aplikasi web</b>.<br>
+      4. Pilih <i>Jalankan sebagai: Saya</i> &amp; <i>Yang memiliki akses: Siapa saja</i>.<br>
+      5. Salin <b>URL Aplikasi web</b> lalu tempel ke kolom <b>URL Web App Google Apps Script</b> di aplikasi ini.
+    </p>
+    <textarea class="textarea" rows="12" readonly style="font-family:monospace;font-size:11px;background:#f8fafc">${esc(gasCode)}</textarea>
+  `;
+  const foot = `
+    <button class="btn btn-primary btn-sm" onclick="copyGasCode()">Salin Kode</button>
+    <button class="btn btn-outline btn-sm" onclick="closeModal()">Tutup</button>
+  `;
+  window._gasCodeCache = gasCode;
+  openModal('Panduan Cloud Backup Google Drive', body, foot);
+}
+
+function copyGasCode() {
+  if (window._gasCodeCache) copyText(window._gasCodeCache, 'Kode Google Apps Script disalin');
 }
 
 function downloadBackupJSON() {
@@ -2395,7 +2715,7 @@ async function shareBackupToDrive() {
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({
-        title: 'Backup ' + (state.settings.unitName || 'PAMSMAS'),
+        title: 'Backup ' + (state.settings.unitName || 'BERKAT MANDIRI'),
         text: 'Cadangan database offline tagihan air (' + now.slice(0,10) + ')',
         files: [file]
       });
@@ -2420,6 +2740,7 @@ function importBackupJSON(e) {
         throw new Error('Format tidak valid');
       }
       state = ensureDefaults(parsed);
+      reconcileDataSync();
       saveState();
       syncDropdowns();
       renderCurrentView();
@@ -2493,7 +2814,7 @@ function quickFillLogin(u, p) {
 
 function showLoginScreen() {
   document.getElementById('loginLogo').innerHTML = ICONS.drop;
-  document.getElementById('loginUnitName').textContent = state.settings.unitName || 'PAMSMAS Offline';
+  document.getElementById('loginUnitName').textContent = state.settings.unitName || 'BERKAT MANDIRI';
   document.getElementById('loginErr').style.display = 'none';
   document.getElementById('loginScreen').classList.add('open');
 }
@@ -2930,6 +3251,12 @@ idbLoad().then((dbState) => {
     }
   } else {
     idbSave(state);
+  }
+  reconcileDataSync();
+  const hadLocal = (function(){ try { return !!localStorage.getItem(STORAGE_KEY); } catch(e){ return false; } })();
+  const cfg = getCloudCfg();
+  if (!hadLocal && cfg.url && navigator.onLine) {
+    pullFromCloud(true);
   }
   if (activeView === 'backup') renderBackupStatus();
 });
