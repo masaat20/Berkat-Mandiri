@@ -1,0 +1,38 @@
+========================================================
+PANDUAN CLOUDFLARE PAGES + DATABASE D1 (BERKAT MANDIRI)
+========================================================
+
+Isi file tambahan untuk Cloudflare D1:
+- functions/api/sync.js : API otomatis (/api/sync) ke database D1
+- schema.sql            : Skema tabel SQL (dibuat otomatis juga oleh sync.js)
+
+LANGKAH SETUP (GRATIS):
+1. Buat Database D1 di Cloudflare:
+   - Buka dash.cloudflare.com -> Storage & Databases -> D1 SQL Database -> Create
+   - Beri nama: berkat-mandiri-db
+   - (Opsional) Buka tab Console lalu jalankan isi file schema.sql.
+
+2. Upload / Deploy ke Cloudflare Pages:
+   - Disarankan lewat GitHub (Connect to Git) agar folder functions/ ikut aktif otomatis.
+   - Pastikan struktur di root repository:
+       index.html
+       manifest.json
+       sw.js
+       icon.svg
+       schema.sql
+       functions/api/sync.js
+   - Framework preset: None | Build command: (kosong) | Output directory: /
+
+3. Hubungkan Binding D1 ke Pages:
+   - Buka project Pages -> Settings -> Bindings -> Add -> D1 database
+   - Variable name : DB   (harus huruf besar DB)
+   - D1 database   : berkat-mandiri-db
+   - Klik Save, lalu buka tab Deployments -> Retry deployment terbaru.
+
+4. Selesai!
+   - Buka https://nama-project.pages.dev
+   - Aplikasi OTOMATIS mendeteksi /api/sync (Cloudflare D1) tanpa perlu isi URL.
+   - Data tersimpan real-time di SQL Cloudflare, dicadangkan harian otomatis,
+     dan otomatis ditarik kembali meski cache/history browser dihapus.
+   - Saat sinyal hilang, aplikasi tetap jalan 100% offline dengan IndexedDB lokal
+     dan otomatis sinkron begitu online kembali.

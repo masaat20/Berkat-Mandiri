@@ -477,6 +477,39 @@
   .rc-center { text-align: center; }
   .rc-title { font-weight: 700; font-size: 11px; }
   .rc-bold { font-weight: 400; }
+  /* 4 Template struk ringan (semua offline system font, hanya judul yang tebal) */
+  .receipt-paper.tpl-classic {
+    font-family: "Courier New", ui-monospace, monospace;
+    font-size: 10px; line-height: 1.25;
+  }
+  .receipt-paper.tpl-clean {
+    font-family: system-ui, -apple-system, Roboto, Arial, sans-serif;
+    font-size: 9.5px; line-height: 1.28;
+  }
+  .receipt-paper.tpl-clean .rc-line { border-top: 1px solid #334155; }
+  .receipt-paper.tpl-compact {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 8.8px; line-height: 1.14; padding: 4px 5px;
+  }
+  .receipt-paper.tpl-compact .rc-title { font-size: 10px; }
+  .receipt-paper.tpl-compact .rc-line { margin: 2px 0; }
+  .receipt-paper.tpl-boxed {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 9.5px; line-height: 1.28;
+    border: 1px solid #000; border-radius: 0;
+  }
+  .receipt-paper.tpl-boxed .rc-line { border-top: 1px solid #000; }
+  .tpl-picker {
+    display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+    margin-bottom: 10px;
+  }
+  .tpl-btn {
+    border: 1px solid #cbd5e1; background: #f8fafc; color: #334155;
+    border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 700;
+  }
+  .tpl-btn.active {
+    background: var(--primary); border-color: var(--primary); color: #fff;
+  }
   .rc-line { border-top: 1px dashed #000; margin: 4px 0; }
   .rc-row { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
 
@@ -979,25 +1012,40 @@
             <div class="card-title">Identitas Unit Pengelola</div>
             <div class="field">
               <label>Nama KPSPAMS / PAMSIMAS</label>
-              <input class="input" id="setUnitName" required placeholder="Contoh: BERKAT MANDIRI">
+              <input class="input" id="setUnitName" required placeholder="Contoh: BERKAT MANDIRI" oninput="renderCmsReceiptPreview()">
             </div>
             <div class="field-row">
               <div class="field">
                 <label>Alamat Kantor / Loket</label>
-                <input class="input" id="setAddress" placeholder="Jl. Raya Desa No. 1">
+                <input class="input" id="setAddress" placeholder="Jl. Raya Desa No. 1" oninput="renderCmsReceiptPreview()">
               </div>
               <div class="field">
                 <label>No. WhatsApp Admin</label>
-                <input class="input" id="setPhone" placeholder="0812xxxxxxxx">
+                <input class="input" id="setPhone" placeholder="0812xxxxxxxx" oninput="renderCmsReceiptPreview()">
               </div>
             </div>
             <div class="field">
               <label>Rekening Pembayaran (tampil di struk)</label>
-              <input class="input" id="setBankAccount" placeholder="Contoh: BRI 1234-5678 a.n. Berkat Mandiri">
+              <input class="input" id="setBankAccount" placeholder="Contoh: BRI 1234-5678 a.n. Berkat Mandiri" oninput="renderCmsReceiptPreview()">
             </div>
-            <div class="field">
-              <label>Catatan Kaki Struk / Nota</label>
-              <input class="input" id="setFooter" placeholder="Terima kasih atas pembayaran tepat waktu.">
+            <div class="field-row">
+              <div class="field">
+                <label>Template &amp; Gaya Font Struk</label>
+                <select class="select" id="setReceiptTemplate" onchange="renderCmsReceiptPreview()">
+                  <option value="classic">Klasik Tipis (Courier New)</option>
+                  <option value="clean">Modern Ringan (Sans-Serif)</option>
+                  <option value="compact">Hemat Kertas (Super Rapat)</option>
+                  <option value="boxed">Kuitansi Resmi (Serif)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Catatan Kaki Struk / Nota</label>
+                <input class="input" id="setFooter" placeholder="Terima kasih atas pembayaran tepat waktu." oninput="renderCmsReceiptPreview()">
+              </div>
+            </div>
+            <div style="background:#f8fafc;border:1px solid var(--border);border-radius:11px;padding:10px;margin-bottom:11px">
+              <div style="font-size:11.5px;font-weight:700;color:#475569;text-align:center;margin-bottom:6px">Pratinjau Struk (contoh sebelum digunakan)</div>
+              <div id="cmsReceiptPreview"></div>
             </div>
             <div class="field-row">
               <div class="field">
@@ -1053,30 +1101,33 @@
 
         <div class="card" style="margin-bottom:12px">
           <div class="card-title">
-            <span>Autosave &amp; Auto-Restore Cloud Google Drive (Opsional)</span>
-            <button type="button" class="btn btn-soft btn-sm" onclick="openGasGuideModal()">Lihat Kode Setup</button>
+            <span>Auto-Backup &amp; Sinkron Cloud (Cloudflare D1 / Google Drive)</span>
+            <button type="button" class="btn btn-soft btn-sm" onclick="openGasGuideModal()">Kode Setup Drive</button>
           </div>
           <p class="help-text" style="margin-top:-4px;margin-bottom:10px">
-            Hubungkan ke <b>Google Apps Script Web App</b> milik Anda sendiri (gratis) agar setiap perubahan otomatis tersimpan ke file <code>pamsmas-cloud-backup.json</code> di Google Drive, dan bisa otomatis ditarik kembali meski cache/history browser terhapus.
+            Otomatis terhubung ke <b>Cloudflare D1</b> (<code>/api/sync</code>) saat dipasang di Cloudflare Pages dengan binding <code>DB</code> — atau isi URL <b>Google Apps Script Web App</b> untuk sinkron ke Google Drive. Data otomatis tersimpan, dicadangkan harian, dan ditarik kembali meski cache browser terhapus.
           </p>
           <div class="field-row" style="align-items:end">
             <div class="field" style="margin-bottom:0">
-              <label>URL Web App Google Apps Script</label>
-              <input class="input" id="cloudUrlInput" placeholder="https://script.google.com/macros/s/.../exec">
+              <label>URL Sinkron (<code>/api/sync</code> untuk Cloudflare D1 atau URL Apps Script)</label>
+              <input class="input" id="cloudUrlInput" placeholder="/api/sync atau https://script.google.com/macros/s/.../exec">
             </div>
             <div class="field" style="margin-bottom:0">
-              <label>Autosave Otomatis</label>
+              <label>Mode Auto-Backup</label>
               <select class="select" id="cloudAutoSelect">
-                <option value="on">Aktif (Simpan otomatis saat ada perubahan)</option>
+                <option value="on">Aktif (Otomatis simpan &amp; cek versi terbaru)</option>
                 <option value="off">Manual saja</option>
               </select>
             </div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
-            <button class="btn btn-primary btn-sm" onclick="saveCloudConfig()">Simpan Pengaturan Cloud</button>
-            <button class="btn btn-success btn-sm" onclick="pushToCloud(true)">Simpan ke Cloud Sekarang</button>
-            <button class="btn btn-outline btn-sm" onclick="pullFromCloud(true)">Ambil Data Terakhir dari Cloud</button>
+            <button class="btn btn-primary btn-sm" onclick="saveCloudConfig()">Simpan &amp; Tes Koneksi</button>
+            <button class="btn btn-success btn-sm" onclick="syncWithCloud(true)">Sinkronkan 2-Arah</button>
+            <button class="btn btn-outline btn-sm" onclick="pushToCloud(true)">Backup ke Drive</button>
+            <button class="btn btn-outline btn-sm" onclick="pullFromCloud(true)">Restore Terbaru</button>
+            <button class="btn btn-soft btn-sm" onclick="openDriveHistoryModal()">Riwayat Backup Drive</button>
           </div>
+          <div id="cloudPendingNote" class="help-text" style="margin-top:8px;color:#b45309;display:none;font-weight:700"></div>
         </div>
 
         <div class="two-col">
@@ -1224,6 +1275,7 @@ function getDemoData() {
       footer: 'Terima kasih telah membayar tagihan air tepat waktu.',
       defaultFine: 5000,
       dueDay: 20,
+      receiptTemplate: 'classic',
       tariffs: {
         RT: { name: 'Rumah Tangga', abonemen: 10000, b1Limit: 10, t1: 2000, t2: 3000 },
         NIAGA: { name: 'Niaga / Usaha', abonemen: 20000, b1Limit: 10, t1: 3500, t2: 5000 },
@@ -1292,6 +1344,7 @@ function ensureDefaults(parsed) {
   if (parsed && parsed.settings) {
     if (typeof parsed.settings.officerPhone !== 'string') parsed.settings.officerPhone = '';
     if (typeof parsed.settings.bankAccount !== 'string') parsed.settings.bankAccount = '';
+    if (!['classic','clean','compact','boxed'].includes(parsed.settings.receiptTemplate)) parsed.settings.receiptTemplate = 'classic';
   }
   if (!Array.isArray(parsed.cashbook)) parsed.cashbook = [];
   if (!Array.isArray(parsed.readings)) parsed.readings = [];
@@ -1375,6 +1428,18 @@ async function idbLoad() {
 const DEFAULT_CLOUD_SYNC_URL = '';
 const CLOUD_CFG_KEY = 'pamsmas_cloud_cfg_v1';
 let cloudPushTimer = null;
+const CLOUD_PENDING_KEY = 'pamsmas_cloud_pending_v1';
+let cloudSyncState = 'idle'; // idle | syncing | synced | pending | error
+
+function setCloudPending(flag) {
+  try {
+    if (flag) localStorage.setItem(CLOUD_PENDING_KEY, '1');
+    else localStorage.removeItem(CLOUD_PENDING_KEY);
+  } catch (e) {}
+}
+function isCloudPending() {
+  try { return localStorage.getItem(CLOUD_PENDING_KEY) === '1'; } catch (e) { return false; }
+}
 
 function getCloudCfg() {
   try {
@@ -1458,8 +1523,15 @@ function saveState(skipCloud) {
   if (!skipCloud) {
     const cfg = getCloudCfg();
     if (cfg.url && cfg.auto) {
+      setCloudPending(true);
       clearTimeout(cloudPushTimer);
-      cloudPushTimer = setTimeout(() => { pushToCloud(false); }, 2500);
+      if (navigator.onLine) {
+        cloudSyncState = 'syncing';
+        cloudPushTimer = setTimeout(() => { pushToCloud(false); }, 2000);
+      } else {
+        cloudSyncState = 'pending';
+      }
+      renderBackupStatus();
     }
   }
 }
@@ -2340,7 +2412,7 @@ function buildReceiptHtml(r, c) {
   const grandTotal = (Number(r.total) || 0) + arrearsSum;
   const chg = isPaid ? Math.max(0, (Number(r.cashIn) || r.total) - r.total) : 0;
   return `
-    <div id="receiptPrintArea" class="receipt-paper">
+    <div id="receiptPrintArea" class="receipt-paper tpl-${esc(state.settings.receiptTemplate || 'classic')}">
       <div class="rc-center rc-title">${esc(state.settings.unitName)}</div>
       ${state.settings.address ? `<div class="rc-center" style="font-size:8.5px;word-break:break-word">${esc(state.settings.address)}</div>` : ''}
       <div class="rc-center" style="font-size:9px">${isPaid ? 'STRUK LUNAS' : 'TAGIHAN AIR'} • ${formatPeriod(r.period)}</div>
@@ -2951,6 +3023,7 @@ function renderSettings() {
   document.getElementById('setAddress').value = s.address || '';
   document.getElementById('setPhone').value = s.phone || '';
   document.getElementById('setBankAccount').value = s.bankAccount || '';
+  document.getElementById('setReceiptTemplate').value = s.receiptTemplate || 'classic';
   document.getElementById('setFooter').value = s.footer || '';
   document.getElementById('setDefaultFine').value = s.defaultFine || 0;
   document.getElementById('setDueDay').value = s.dueDay || 20;
@@ -2968,7 +3041,40 @@ function renderSettings() {
       </div>
     </div>
   `).join('');
+  renderCmsReceiptPreview();
   renderUsersTable();
+}
+
+function renderCmsReceiptPreview() {
+  const holder = document.getElementById('cmsReceiptPreview');
+  if (!holder) return;
+  const tpl = (document.getElementById('setReceiptTemplate') || {}).value || state.settings.receiptTemplate || 'classic';
+  const unitName = ((document.getElementById('setUnitName') || {}).value || state.settings.unitName || 'BERKAT MANDIRI').trim();
+  const address = ((document.getElementById('setAddress') || {}).value ?? state.settings.address ?? '').trim();
+  const phone = ((document.getElementById('setPhone') || {}).value ?? state.settings.phone ?? '').trim();
+  const bank = ((document.getElementById('setBankAccount') || {}).value ?? state.settings.bankAccount ?? '').trim();
+  const footer = ((document.getElementById('setFooter') || {}).value ?? state.settings.footer ?? 'Terima kasih.').trim();
+  holder.innerHTML = `
+    <div class="receipt-paper tpl-${esc(tpl)}">
+      <div class="rc-center rc-title">${esc(unitName)}</div>
+      ${address ? `<div class="rc-center" style="font-size:8.5px;word-break:break-word">${esc(address)}</div>` : ''}
+      <div class="rc-center" style="font-size:9px">STRUK LUNAS • ${formatPeriod(activePeriod)}</div>
+      <div class="rc-line"></div>
+      <div class="rc-row"><span>P-001 Budi Santoso</span><span>RT 01</span></div>
+      <div class="rc-row"><span>Meter 120→134.5</span><span>14.5 m³</span></div>
+      <div class="rc-line"></div>
+      <div class="rc-row"><span>Normal (10m³)</span><span>Rp 20.000</span></div>
+      <div class="rc-row"><span>Progresif (4.5m³)</span><span>Rp 13.500</span></div>
+      <div class="rc-row"><span>Abonemen</span><span>Rp 10.000</span></div>
+      <div class="rc-line"></div>
+      <div class="rc-row"><span>TOTAL</span><span>Rp 43.500</span></div>
+      <div class="rc-row"><span>LUNAS (Tunai)</span><span>${new Date().toISOString().slice(0,10)}</span></div>
+      <div class="rc-line"></div>
+      ${phone ? `<div class="rc-center" style="font-size:8.5px">HP Admin: ${esc(phone)}</div>` : ''}
+      ${bank ? `<div class="rc-center" style="font-size:8.5px;word-break:break-word">Rek: ${esc(bank)}</div>` : ''}
+      <div class="rc-center" style="font-size:8.5px">${esc(footer || 'Terima kasih.')}</div>
+    </div>
+  `;
 }
 
 function saveSettings(e) {
@@ -2978,6 +3084,7 @@ function saveSettings(e) {
   s.address = document.getElementById('setAddress').value.trim();
   s.phone = document.getElementById('setPhone').value.trim();
   s.bankAccount = document.getElementById('setBankAccount').value.trim();
+  s.receiptTemplate = document.getElementById('setReceiptTemplate').value || 'classic';
   s.footer = document.getElementById('setFooter').value.trim();
   s.defaultFine = Math.max(0, Number(document.getElementById('setDefaultFine').value) || 0);
   s.dueDay = Math.min(28, Math.max(1, Number(document.getElementById('setDueDay').value) || 20));
@@ -3012,35 +3119,84 @@ function renderBackupStatus() {
   const eng = document.getElementById('dbEngineLabel');
   const lbl = document.getElementById('lastBackupLabel');
   const cl = document.getElementById('cloudStatusLabel');
+  const pn = document.getElementById('cloudPendingNote');
   const cfg = getCloudCfg();
   if (eng) eng.textContent = idbAvailable ? 'IndexedDB + LocalStorage (Aktif)' : 'LocalStorage (Aktif)';
   if (lbl) lbl.textContent = state.lastBackupAt ? state.lastBackupAt.replace('T', ' ').slice(0, 16) : 'Belum pernah';
-  if (cl) cl.textContent = cfg.url ? (cfg.auto ? 'Aktif (Autosave)' : 'Terhubung (Manual)') : 'Belum dihubungkan';
+  if (cl) {
+    if (!cfg.url) cl.textContent = 'Belum dihubungkan';
+    else if (!navigator.onLine) cl.textContent = 'Offline (lokal aktif)';
+    else if (cloudSyncState === 'syncing') cl.textContent = 'Sedang menyinkronkan...';
+    else if (isCloudPending()) cl.textContent = 'Menunggu upload ke Drive';
+    else if (cloudSyncState === 'error') cl.textContent = 'Gagal sinkron (cek URL)';
+    else {
+      const target = cfg.url.startsWith('/api/') ? 'Cloudflare D1' : 'Google Drive';
+      cl.textContent = cfg.auto ? `Tersinkron ✓ (${target})` : `Terhubung (${target})`;
+    }
+  }
+  if (pn) {
+    if (cfg.url && isCloudPending()) {
+      pn.style.display = 'block';
+      pn.textContent = 'Ada perubahan lokal yang belum terkirim ke Google Drive. Akan otomatis terkirim saat online.';
+    } else {
+      pn.style.display = 'none';
+    }
+  }
   const ui = document.getElementById('cloudUrlInput');
   const ua = document.getElementById('cloudAutoSelect');
   if (ui && !ui.value) ui.value = cfg.url || '';
   if (ua) ua.value = cfg.auto ? 'on' : 'off';
 }
 
-function saveCloudConfig() {
+async function saveCloudConfig() {
   const url = (document.getElementById('cloudUrlInput').value || '').trim();
   const auto = document.getElementById('cloudAutoSelect').value === 'on';
-  if (url && !url.startsWith('https://script.google.com/')) {
-    toast('URL harus berasal dari https://script.google.com/...', 'err');
+  if (url && !(url.startsWith('/api/') || url.startsWith('https://'))) {
+    toast('URL harus diawali /api/ (Cloudflare D1) atau https://...', 'err');
     return;
   }
   state.settings.cloudUrl = url;
   state.settings.cloudAuto = auto;
   saveCloudCfgLocal({ url, auto });
   saveState(true);
-  renderBackupStatus();
-  toast(url ? 'Pengaturan Cloud Google Drive disimpan' : 'Koneksi Cloud dinonaktifkan');
+  if (!url) {
+    setCloudPending(false);
+    cloudSyncState = 'idle';
+    renderBackupStatus();
+    toast('Koneksi Google Drive dinonaktifkan');
+    return;
+  }
+  if (!navigator.onLine) {
+    renderBackupStatus();
+    toast('Pengaturan disimpan — tes koneksi saat online');
+    return;
+  }
+  toast('Menguji koneksi ke Google Drive...');
+  try {
+    const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=ping&t=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    cloudSyncState = 'synced';
+    renderBackupStatus();
+    toast('Terhubung ke Google Drive! Siap auto-backup & sinkron.');
+  } catch (e) {
+    cloudSyncState = 'error';
+    renderBackupStatus();
+    toast('Pengaturan disimpan, tetapi gagal menghubungi Google Drive. Cek izin Web App.', 'err');
+  }
 }
 
 async function pushToCloud(showToast) {
   const cfg = getCloudCfg();
   if (!cfg.url) { if (showToast) toast('Isi URL Web App Google Apps Script dulu', 'err'); return false; }
-  if (!navigator.onLine) { if (showToast) toast('Sedang offline — autosave menunggu sinyal internet', 'err'); return false; }
+  if (!navigator.onLine) {
+    setCloudPending(true);
+    cloudSyncState = 'pending';
+    renderBackupStatus();
+    if (showToast) toast('Sedang offline — backup otomatis saat sinyal kembali', 'err');
+    return false;
+  }
+  cloudSyncState = 'syncing';
+  renderBackupStatus();
   try {
     state.lastBackupAt = new Date().toISOString();
     const res = await fetch(cfg.url, {
@@ -3049,22 +3205,30 @@ async function pushToCloud(showToast) {
       body: JSON.stringify(state)
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
+    setCloudPending(false);
+    cloudSyncState = 'synced';
     saveState(true);
     renderBackupStatus();
-    if (showToast) toast('Database berhasil disimpan ke Google Drive');
+    if (showToast) toast('Auto-backup berhasil tersimpan ke Google Drive');
     return true;
   } catch (e) {
+    setCloudPending(true);
+    cloudSyncState = 'error';
+    renderBackupStatus();
     if (showToast) toast('Gagal simpan ke Google Drive. Cek URL/izin Web App.', 'err');
     return false;
   }
 }
 
-async function pullFromCloud(showToast) {
+async function pullFromCloud(showToast, fileId) {
   const cfg = getCloudCfg();
   if (!cfg.url) { if (showToast) toast('Isi URL Web App Google Apps Script dulu', 'err'); return false; }
-  if (!navigator.onLine) { if (showToast) toast('Sedang offline — tidak dapat mengambil data cloud', 'err'); return false; }
+  if (!navigator.onLine) { if (showToast) toast('Sedang offline — tidak dapat mengambil data Drive', 'err'); return false; }
+  cloudSyncState = 'syncing';
+  renderBackupStatus();
   try {
-    const res = await fetch(cfg.url + (cfg.url.includes('?') ? '&' : '?') + 't=' + Date.now());
+    const q = fileId ? `action=get&fileId=${encodeURIComponent(fileId)}&t=${Date.now()}` : `t=${Date.now()}`;
+    const res = await fetch(cfg.url + (cfg.url.includes('?') ? '&' : '?') + q);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     if (data && data.settings && Array.isArray(data.customers)) {
@@ -3072,42 +3236,167 @@ async function pullFromCloud(showToast) {
       state.settings.cloudUrl = cfg.url;
       state.settings.cloudAuto = cfg.auto;
       reconcileDataSync();
+      setCloudPending(false);
+      cloudSyncState = 'synced';
       saveState(true);
       syncDropdowns();
       renderCurrentView();
-      if (showToast) toast('Database terbaru berhasil diambil dari Google Drive');
+      renderBackupStatus();
+      if (showToast) toast('Database berhasil dipulihkan dari Google Drive');
       return true;
     }
+    cloudSyncState = 'synced';
+    renderBackupStatus();
     if (showToast) toast('Belum ada file backup di Google Drive', 'err');
     return false;
   } catch (e) {
+    cloudSyncState = 'error';
+    renderBackupStatus();
     if (showToast) toast('Gagal mengambil data dari Google Drive', 'err');
     return false;
   }
 }
 
-function openGasGuideModal() {
-  const gasCode = `// Tempel kode ini di script.google.com
-// Lalu klik Deploy > New deployment > Web app
-// Execute as: Me | Who has access: Anyone
-const FILE_NAME = 'pamsmas-cloud-backup.json';
-
-function getOrCreateFile() {
-  const files = DriveApp.getFilesByName(FILE_NAME);
-  if (files.hasNext()) return files.next();
-  return DriveApp.createFile(FILE_NAME, '{}', MimeType.PLAIN_TEXT);
+// Sinkron 2-arah: bandingkan waktu perubahan (_updatedAt) lokal vs Google Drive
+async function syncWithCloud(showToast) {
+  const cfg = getCloudCfg();
+  if (!cfg.url) { if (showToast) toast('Isi URL Web App Google Apps Script dulu', 'err'); return; }
+  if (!navigator.onLine) { if (showToast) toast('Sedang offline — memakai database lokal', 'err'); return; }
+  if (isCloudPending()) {
+    await pushToCloud(showToast);
+    return;
+  }
+  cloudSyncState = 'syncing';
+  renderBackupStatus();
+  try {
+    const res = await fetch(cfg.url + (cfg.url.includes('?') ? '&' : '?') + 't=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const remote = await res.json();
+    if (!remote || !remote.settings || !Array.isArray(remote.customers)) {
+      await pushToCloud(showToast);
+      return;
+    }
+    const rTime = remote._updatedAt || '';
+    const lTime = state._updatedAt || '';
+    if (rTime && rTime > lTime) {
+      state = ensureDefaults(remote);
+      state.settings.cloudUrl = cfg.url;
+      state.settings.cloudAuto = cfg.auto;
+      reconcileDataSync();
+      setCloudPending(false);
+      cloudSyncState = 'synced';
+      saveState(true);
+      syncDropdowns();
+      renderCurrentView();
+      renderBackupStatus();
+      if (showToast) toast('Data lebih baru ditemukan di Google Drive & otomatis disinkronkan');
+    } else if (lTime && lTime > rTime) {
+      await pushToCloud(showToast);
+    } else {
+      cloudSyncState = 'synced';
+      renderBackupStatus();
+      if (showToast) toast('Data lokal & Google Drive sudah sinkron ✓');
+    }
+  } catch (e) {
+    cloudSyncState = 'error';
+    renderBackupStatus();
+    if (showToast) toast('Gagal sinkronisasi dengan Google Drive', 'err');
+  }
 }
 
-function doGet() {
-  const file = getOrCreateFile();
-  return ContentService.createTextOutput(file.getBlob().getDataAsString())
+async function openDriveHistoryModal() {
+  const cfg = getCloudCfg();
+  if (!cfg.url) { toast('Isi URL Web App Google Apps Script dulu', 'err'); return; }
+  if (!navigator.onLine) { toast('Sedang offline — butuh sinyal untuk melihat riwayat Drive', 'err'); return; }
+  openModal('Riwayat Backup Google Drive', '<div class="help-text">Memuat daftar cadangan dari Google Drive...</div>', '<button class="btn btn-outline btn-sm" onclick="closeModal()">Tutup</button>');
+  try {
+    const res = await fetch(cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'action=list&t=' + Date.now());
+    const data = await res.json();
+    const files = (data && Array.isArray(data.files)) ? data.files : [];
+    if (!files.length) {
+      document.getElementById('modalBody').innerHTML = '<div class="help-text">Belum ada riwayat snapshot harian. Klik <b>Backup ke Drive</b> atau perbarui kode Google Apps Script ke versi terbaru.</div>';
+      return;
+    }
+    document.getElementById('modalBody').innerHTML = `
+      <div class="item-list">
+        ${files.map(f => `
+          <div class="row-card" style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="min-width:0">
+              <div style="font-weight:700;font-size:13px;word-break:break-all">${esc(f.name)}</div>
+              <div class="help-text" style="margin:0">${esc(f.updated || '')}</div>
+            </div>
+            <button class="btn btn-success btn-sm" onclick="closeModal();pullFromCloud(true,'${esc(f.id)}')">Restore</button>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } catch (e) {
+    document.getElementById('modalBody').innerHTML = '<div class="help-text" style="color:var(--danger)">Gagal memuat daftar backup. Pastikan menggunakan kode Google Apps Script versi terbaru.</div>';
+  }
+}
+
+function openGasGuideModal() {
+  const gasCode = `// Kode Google Apps Script - BERKAT MANDIRI Auto-Backup & Sinkron Google Drive
+// Deploy > Deployment baru > Aplikasi web
+// Jalankan sebagai: Saya | Yang memiliki akses: Siapa saja
+const FOLDER_NAME = 'BERKAT MANDIRI Backups';
+const LATEST_FILE = 'berkat-mandiri-cloud-latest.json';
+
+function getBackupFolder() {
+  const folders = DriveApp.getFoldersByName(FOLDER_NAME);
+  if (folders.hasNext()) return folders.next();
+  return DriveApp.createFolder(FOLDER_NAME);
+}
+
+function getOrCreateFile(folder, name, initialText) {
+  const files = folder.getFilesByName(name);
+  if (files.hasNext()) return files.next();
+  return folder.createFile(name, initialText || '{}', MimeType.PLAIN_TEXT);
+}
+
+function doGet(e) {
+  const params = (e && e.parameter) || {};
+  const action = params.action || '';
+  const folder = getBackupFolder();
+
+  if (action === 'ping') {
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, folder: FOLDER_NAME }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  if (action === 'list') {
+    const it = folder.getFiles();
+    const list = [];
+    while (it.hasNext()) {
+      const f = it.next();
+      list.push({ id: f.getId(), name: f.getName(), updated: Utilities.formatDate(f.getLastUpdated(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm') });
+    }
+    list.sort((a, b) => b.updated.localeCompare(a.updated));
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, files: list.slice(0, 30) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  if (action === 'get' && params.fileId) {
+    const f = DriveApp.getFileById(params.fileId);
+    return ContentService.createTextOutput(f.getBlob().getDataAsString())
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+  const latest = getOrCreateFile(folder, LATEST_FILE, '{}');
+  return ContentService.createTextOutput(latest.getBlob().getDataAsString())
     .setMimeType(ContentService.MimeType.JSON);
 }
 
 function doPost(e) {
-  const file = getOrCreateFile();
-  file.setContent(e.postData.contents);
-  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+  const folder = getBackupFolder();
+  const payload = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+  const latest = getOrCreateFile(folder, LATEST_FILE, '{}');
+  latest.setContent(payload);
+
+  // Simpan snapshot cadangan harian otomatis
+  const day = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+  const dailyName = 'berkat-mandiri-backup-' + day + '.json';
+  const daily = getOrCreateFile(folder, dailyName, '{}');
+  daily.setContent(payload);
+
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, daily: dailyName }))
     .setMimeType(ContentService.MimeType.JSON);
 }`;
   const body = `
@@ -3116,16 +3405,17 @@ function doPost(e) {
       2. Hapus isi lama lalu tempel kode di bawah ini.<br>
       3. Klik <b>Terapkan (Deploy) → Deployment baru → Aplikasi web</b>.<br>
       4. Pilih <i>Jalankan sebagai: Saya</i> &amp; <i>Yang memiliki akses: Siapa saja</i>.<br>
-      5. Salin <b>URL Aplikasi web</b> lalu tempel ke kolom <b>URL Web App Google Apps Script</b> di aplikasi ini.
+      5. Salin <b>URL Aplikasi web</b> lalu tempel ke kolom URL di menu <b>Backup &amp; Export</b>.<br>
+      <span style="color:#0369a1"><b>Tips:</b> Agar tetap otomatis memulihkan data setelah clear cache browser, tempelkan juga URL yang sama ke <code>DEFAULT_CLOUD_SYNC_URL</code> di dalam <code>index.html</code>.</span>
     </p>
-    <textarea class="textarea" rows="12" readonly style="font-family:monospace;font-size:11px;background:#f8fafc">${esc(gasCode)}</textarea>
+    <textarea class="textarea" rows="13" readonly style="font-family:monospace;font-size:10.5px;background:#f8fafc">${esc(gasCode)}</textarea>
   `;
   const foot = `
     <button class="btn btn-primary btn-sm" onclick="copyGasCode()">Salin Kode</button>
     <button class="btn btn-outline btn-sm" onclick="closeModal()">Tutup</button>
   `;
   window._gasCodeCache = gasCode;
-  openModal('Panduan Cloud Backup Google Drive', body, foot);
+  openModal('Panduan Auto-Backup Google Drive', body, foot);
 }
 
 function copyGasCode() {
@@ -3653,6 +3943,17 @@ function hydrateIcons() {
   });
 }
 
+window.addEventListener('online', () => {
+  const cfg = getCloudCfg();
+  if (cfg.url && cfg.auto) {
+    if (isCloudPending()) pushToCloud(true);
+    else syncWithCloud(false);
+  }
+  if (activeView === 'backup') renderBackupStatus();
+});
+window.addEventListener('offline', () => {
+  if (activeView === 'backup') renderBackupStatus();
+});
 window.addEventListener('beforeprint', () => {
   const area = document.getElementById('receiptPrintArea');
   const printRoot = document.getElementById('printRoot');
@@ -3692,9 +3993,23 @@ idbLoad().then((dbState) => {
   }
   reconcileDataSync();
   const hadLocal = (function(){ try { return !!localStorage.getItem(STORAGE_KEY); } catch(e){ return false; } })();
-  const cfg = getCloudCfg();
-  if (!hadLocal && cfg.url && navigator.onLine) {
-    pullFromCloud(true);
+  let cfg = getCloudCfg();
+  if (cfg.url && cfg.auto && navigator.onLine) {
+    if (!hadLocal) pullFromCloud(true);
+    else syncWithCloud(false);
+  } else if (!cfg.url && navigator.onLine && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    fetch('/api/sync?action=ping&t=' + Date.now()).then(r => r.ok ? r.json() : null).then(j => {
+      if (j && j.ok && j.engine === 'cloudflare-d1') {
+        cfg = { url: '/api/sync', auto: true };
+        saveCloudCfgLocal(cfg);
+        state.settings.cloudUrl = '/api/sync';
+        state.settings.cloudAuto = true;
+        cloudSyncState = 'synced';
+        if (!hadLocal) pullFromCloud(true);
+        else syncWithCloud(false);
+        if (activeView === 'backup') renderBackupStatus();
+      }
+    }).catch(() => {});
   }
   if (activeView === 'backup') renderBackupStatus();
 });

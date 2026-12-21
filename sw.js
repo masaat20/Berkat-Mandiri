@@ -1,4 +1,4 @@
-const CACHE_NAME = 'berkat-mandiri-v9';
+const CACHE_NAME = 'berkat-mandiri-v13';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -16,6 +16,10 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.pathname.startsWith('/api/')) {
+    return;
+  }
   e.respondWith(
     fetch(e.request).then((res) => {
       const copy = res.clone();

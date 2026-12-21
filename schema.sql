@@ -1,0 +1,13 @@
+-- Skema database SQL untuk Cloudflare D1 (BERKAT MANDIRI)
+CREATE TABLE IF NOT EXISTS app_state (
+  id TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS backups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  day TEXT UNIQUE NOT NULL,
+  data TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
