@@ -1033,20 +1033,18 @@
               <label>Rekening Pembayaran (tampil di struk)</label>
               <input class="input" id="setBankAccount" placeholder="Contoh: BRI 1234-5678 a.n. Berkat Mandiri" oninput="renderCmsReceiptPreview()">
             </div>
-            <div class="field-row">
-              <div class="field">
-                <label>Template &amp; Gaya Font Struk</label>
-                <select class="select" id="setReceiptTemplate" onchange="renderCmsReceiptPreview()">
-                  <option value="classic">Klasik Tipis (Courier New)</option>
-                  <option value="clean">Modern Ringan (Sans-Serif)</option>
-                  <option value="compact">Hemat Kertas (Super Rapat)</option>
-                  <option value="boxed">Kuitansi Resmi (Serif)</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>Catatan Kaki Struk / Nota</label>
-                <input class="input" id="setFooter" placeholder="Terima kasih atas pembayaran tepat waktu." oninput="renderCmsReceiptPreview()">
-              </div>
+            <div class="field">
+              <label>Catatan Kaki Struk / Nota</label>
+              <input class="input" id="setFooter" placeholder="Terima kasih atas pembayaran tepat waktu." oninput="renderCmsReceiptPreview()">
+            </div>
+            <div class="field">
+              <label>Template &amp; Gaya Font Struk</label>
+              <select class="select" id="setReceiptTemplate" onchange="renderCmsReceiptPreview()">
+                <option value="classic">Klasik Tipis (Courier New)</option>
+                <option value="clean">Modern Ringan (Sans-Serif)</option>
+                <option value="compact">Hemat Kertas (Super Rapat)</option>
+                <option value="boxed">Kuitansi Resmi (Serif)</option>
+              </select>
             </div>
             <div style="background:#f8fafc;border:1px solid var(--border);border-radius:11px;padding:10px;margin-bottom:11px">
               <div style="font-size:11.5px;font-weight:700;color:#475569;text-align:center;margin-bottom:6px">Pratinjau Struk (contoh sebelum digunakan)</div>
@@ -2361,7 +2359,8 @@ function buildThermal58Text(r, c) {
   const arrearsSum = prevUnpaid.reduce((s, x) => s + (Number(x.total) || 0), 0);
   const grandTotal = (Number(r.total) || 0) + arrearsSum;
   const chg = isPaid ? Math.max(0, (Number(r.cashIn) || r.total) - r.total) : 0;
-  const line = '--------------------------------';
+  const _tpl = (state.settings && state.settings.receiptTemplate) || 'classic';
+  const line = _tpl === 'boxed' ? '================================' : (_tpl === 'clean' ? '. . . . . . . . . . . . . . . . ' : '--------------------------------');
   const out = [
     (state.settings.unitName || 'BERKAT MANDIRI').toUpperCase(),
     state.settings.address || '',
@@ -4402,7 +4401,9 @@ function openOrderKuotaPrintModal(readingId) {
   const paired = isApk ? getAndroidPairedDevices() : [];
   const savedAddr = (cfg.address || (state.settings && state.settings.btPrinterAddress) || '');
   const savedName = (cfg.name || (state.settings && state.settings.btPrinterName) || '');
-  const savedFont = (cfg.fontMode || (state.settings && state.settings.btFontMode) || 'normal');
+  const tplNow = (state.settings && state.settings.receiptTemplate) || 'classic';
+  const tplToFont = tplNow === 'compact' ? 'small' : (tplNow === 'boxed' ? 'bold_total' : 'normal');
+  const savedFont = (cfg.fontMode || tplToFont);
   const isPaid = r.status === 'paid';
   const prevUnpaid = isPaid ? [] : getPreviousUnpaid(r.customerId, r.period);
   const arrearsSum = prevUnpaid.reduce((s, x) => s + (Number(x.total) || 0), 0);
@@ -4443,7 +4444,7 @@ function openOrderKuotaPrintModal(readingId) {
     <div class="field" style="margin-bottom:8px">
       <label style="font-size:12px;font-weight:700;color:#334155">Ukuran Font Struk (58mm)</label>
       <select class="select" id="okFontSelect">
-        <option value="normal" ${savedFont === 'normal' ? 'selected' : ''}>Font Standar Tipis (Rekomendasi 58mm)</option>
+        <option value="normal" ${savedFont === 'normal' ? 'selected' : ''}>Font Standar Tipis (Klasik / Modern)</option>
         <option value="small" ${savedFont === 'small' ? 'selected' : ''}>Font Kecil / Hemat Kertas</option>
         <option value="bold_total" ${savedFont === 'bold_total' ? 'selected' : ''}>Judul &amp; Total Tebal</option>
       </select>
