@@ -1022,7 +1022,7 @@
             <div class="field-row">
               <div class="field">
                 <label>Alamat Kantor / Loket</label>
-                <input class="input" id="setAddress" placeholder="Jl. Raya Desa No. 1" oninput="renderCmsReceiptPreview()">
+                <textarea class="input" id="setAddress" rows="2" style="min-height:58px;resize:vertical" placeholder="Desa Pasuruan&#10;Kec. Pabedilan" oninput="renderCmsReceiptPreview()"></textarea>
               </div>
               <div class="field">
                 <label>No. WhatsApp Admin</label>
@@ -1031,11 +1031,11 @@
             </div>
             <div class="field">
               <label>Rekening Pembayaran (tampil di struk)</label>
-              <input class="input" id="setBankAccount" placeholder="Contoh: BRI 1234-5678 a.n. Berkat Mandiri" oninput="renderCmsReceiptPreview()">
+              <textarea class="input" id="setBankAccount" rows="2" style="min-height:58px;resize:vertical" placeholder="BRI 1234-5678-9012&#10;a.n. Berkat Mandiri" oninput="renderCmsReceiptPreview()"></textarea>
             </div>
             <div class="field">
               <label>Catatan Kaki Struk / Nota</label>
-              <input class="input" id="setFooter" placeholder="Terima kasih atas pembayaran tepat waktu." oninput="renderCmsReceiptPreview()">
+              <textarea class="input" id="setFooter" rows="2" style="min-height:58px;resize:vertical" placeholder="Terima kasih telah membayar&#10;tagihan air tepat waktu." oninput="renderCmsReceiptPreview()"></textarea>
             </div>
             <div class="field">
               <label>Template &amp; Gaya Font Struk</label>
@@ -2352,6 +2352,15 @@ function padRow32(left, right) {
   return l + ' '.repeat(spaces) + r;
 }
 
+function centerThermalLine(str, width) {
+  const w = width || 32;
+  const s = String(str || '').trim();
+  if (!s) return '';
+  if (s.length >= w) return s;
+  const pad = Math.floor((w - s.length) / 2);
+  return ' '.repeat(pad) + s;
+}
+
 function buildThermal58Text(r, c) {
   const bd = getTierBreakdown(r, c);
   const isPaid = r.status === 'paid';
@@ -2360,11 +2369,12 @@ function buildThermal58Text(r, c) {
   const grandTotal = (Number(r.total) || 0) + arrearsSum;
   const chg = isPaid ? Math.max(0, (Number(r.cashIn) || r.total) - r.total) : 0;
   const _tpl = (state.settings && state.settings.receiptTemplate) || 'classic';
+  const _w = _tpl === 'compact' ? 42 : 32;
   const line = _tpl === 'boxed' ? '================================' : (_tpl === 'clean' ? '. . . . . . . . . . . . . . . . ' : '--------------------------------');
   const out = [
     (state.settings.unitName || 'BERKAT MANDIRI').toUpperCase(),
-    state.settings.address || '',
-    isPaid ? 'STRUK LUNAS' : 'TAGIHAN AIR',
+    ...(state.settings.address ? String(state.settings.address).split(/\r?\n/).map(ln => centerThermalLine(ln, _w)).filter(Boolean) : []),
+    centerThermalLine(isPaid ? 'STRUK LUNAS' : 'TAGIHAN AIR', _w),
     line,
     padRow32(c.id + ' ' + String(c.name || '').slice(0, 18), String(c.region || '').slice(0, 6)),
     padRow32(formatPeriod(r.period), `${fmtM3(r.usage)} m3`),
@@ -2391,8 +2401,8 @@ function buildThermal58Text(r, c) {
   }
   out.push(line);
   if (state.settings.phone) out.push('HP Admin: ' + state.settings.phone);
-  if (state.settings.bankAccount) out.push('Rek: ' + state.settings.bankAccount);
-  out.push(state.settings.footer || 'Terima kasih.');
+  if (state.settings.bankAccount) { String(state.settings.bankAccount).split(/\r?\n/).forEach((ln, idx) => { if (ln.trim()) out.push((idx === 0 ? 'Rek: ' : '     ') + ln.trim()); }); }
+  String(state.settings.footer || 'Terima kasih.').split(/\r?\n/).forEach(ln => { if (ln.trim()) out.push(centerThermalLine(ln, _w)); });
   out.push('');
   return out.filter((v, i) => v !== '' || i >= out.length - 1).join('\n');
 }
@@ -2472,8 +2482,8 @@ function buildReceiptHtml(r, c) {
       ` : `<div class="rc-row"><span>Status</span><span>BELUM LUNAS</span></div>`}
       <div class="rc-line"></div>
       ${state.settings.phone ? `<div class="rc-center" style="font-size:8.5px">HP Admin: ${esc(state.settings.phone)}</div>` : ''}
-      ${state.settings.bankAccount ? `<div class="rc-center" style="font-size:8.5px;word-break:break-word">Rek: ${esc(state.settings.bankAccount)}</div>` : ''}
-      <div class="rc-center" style="font-size:8.5px">${esc(state.settings.footer || 'Terima kasih.')}</div>
+      ${state.settings.bankAccount ? `<div class="rc-center" style="font-size:8.5px;word-break:break-word"><span style="white-space:pre-line">Rek: ${esc(state.settings.bankAccount)}</span></div>` : ''}
+      <div class="rc-center" style="font-size:8.5px;white-space:pre-line">${esc(state.settings.footer || 'Terima kasih.')}</div>
     </div>
   `;
 }
