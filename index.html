@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>BERKAT MANDIRI — CMS Tagihan Air Desa</title>
 <meta name="theme-color" content="#0284c7">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/svg+xml" href="icon.svg">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -651,6 +649,13 @@
     }
   }
 </style>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0284c7">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="BERKAT MANDIRI">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
 </head>
 <body>
 
@@ -1046,6 +1051,39 @@
             <div style="background:#f8fafc;border:1px solid var(--border);border-radius:11px;padding:10px;margin-bottom:11px">
               <div style="font-size:11.5px;font-weight:700;color:#475569;text-align:center;margin-bottom:6px">Pratinjau Struk (contoh sebelum digunakan)</div>
               <div id="cmsReceiptPreview"></div>
+            </div>
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:11px;padding:11px;margin-bottom:11px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+                <div style="font-size:12.5px;font-weight:800;color:#1e3a8a">Printer Thermal Bluetooth (Auto-Konek)</div>
+                <span id="btStatusBadge" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e2e8f0;color:#334155">Belum terhubung</span>
+              </div>
+              <div class="field-row" style="margin-bottom:8px">
+                <div class="field" style="margin-bottom:0">
+                  <label>Mode Cetak Default</label>
+                  <select class="select" id="setPrintMode" onchange="saveBtConfig()">
+                    <option value="auto">Otomatis (Bluetooth jika terhubung)</option>
+                    <option value="bt">Bluetooth Langsung (Web Bluetooth BLE)</option>
+                    <option value="browser">Dialog Cetak Browser</option>
+                  </select>
+                </div>
+                <div class="field" style="margin-bottom:0">
+                  <label>Nama Printer Disimpan (untuk cari &amp; auto-konek)</label>
+                  <input class="input" id="btSavedName" placeholder="Contoh: RPP02N" onchange="saveBtConfig()">
+                </div>
+              </div>
+              <label style="display:flex;align-items:center;gap:7px;font-size:11.5px;color:#1e3a8a;font-weight:600;margin-bottom:8px;cursor:pointer">
+                <input type="checkbox" id="btAutoConnect" checked onchange="saveBtConfig()">
+                Hubungkan otomatis ke printer tersimpan saat aplikasi dibuka
+              </label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+                <button type="button" class="btn btn-primary btn-sm" onclick="btConnectPrinter(false)">Cari &amp; Hubungkan</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="btConnectPrinter(true)">Scan Semua</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="btTestPrint()">Tes Cetak</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="btDisconnectPrinter()">Putus</button>
+              </div>
+              <div id="btHelpText" style="font-size:11px;color:#334155;line-height:1.45">
+                Ketik nama printer (misal <code>RPP02N</code>), lalu klik <b>Cari &amp; Hubungkan</b> — nama dan ID printer akan otomatis disimpan di pengaturan. Saat aplikasi dibuka ulang di <b>Chrome HTTPS</b>, aplikasi mencoba menyambung otomatis (berlaku untuk printer BLE / Dual Mode).
+              </div>
             </div>
             <div class="field-row">
               <div class="field">
@@ -2448,13 +2486,27 @@ function openReceiptModal(readingId) {
   const foot = `
     <button class="btn btn-outline btn-sm" onclick="copyReceiptText('${r.id}')">Salin 58mm</button>
     <button class="btn btn-wa btn-sm" onclick="sendWhatsApp('${r.id}')">Kirim WA</button>
-    <button class="btn btn-primary btn-sm" onclick="printSingleReceipt('${r.id}')">Cetak</button>
+    <button class="btn btn-primary btn-sm" onclick="openOrderKuotaPrintModal('${r.id}')">Cetak</button>
   `;
   openModal('Struk / Nota Pembayaran', html, foot);
 }
 
-// 1-ketuk langsung cetak tanpa perlu buka modal dulu
+// 1-ketuk langsung cetak (otomatis Bluetooth BLE jika terhubung, atau dialog browser)
 function printThermalFast(readingId) {
+  const cfg = btGetCfg();
+  const mode = (cfg.mode || 'auto');
+  if (mode !== 'browser' && typeof hasAndroidBT === 'function' && hasAndroidBT()) {
+    openOrderKuotaPrintModal(readingId);
+    return;
+  }
+  if (mode !== 'browser' && (btIsConnected() || mode === 'bt')) {
+    printBluetoothDirect(readingId, mode === 'auto');
+    return;
+  }
+  printBrowserReceipt(readingId);
+}
+
+function printBrowserReceipt(readingId) {
   const r = state.readings.find(x => x.id === readingId);
   if (!r) return;
   const c = state.customers.find(x => x.id === r.customerId) || { id: r.customerId, name: r.customerId, region: '-', phone: '', tariff: 'RT' };
@@ -3027,6 +3079,7 @@ function renderSettings() {
   document.getElementById('setFooter').value = s.footer || '';
   document.getElementById('setDefaultFine').value = s.defaultFine || 0;
   document.getElementById('setDueDay').value = s.dueDay || 20;
+  if (typeof renderBtStatus === 'function') renderBtStatus();
 
   document.getElementById('tariffEditor').innerHTML = Object.entries(s.tariffs).map(([k, t]) => `
     <div style="border:1px solid var(--border);border-radius:11px;padding:11px;margin-bottom:10px;background:#f8fafc">
@@ -3085,6 +3138,7 @@ function saveSettings(e) {
   s.phone = document.getElementById('setPhone').value.trim();
   s.bankAccount = document.getElementById('setBankAccount').value.trim();
   s.receiptTemplate = document.getElementById('setReceiptTemplate').value || 'classic';
+  if (typeof saveBtConfig === 'function') saveBtConfig(true);
   s.footer = document.getElementById('setFooter').value.trim();
   s.defaultFine = Math.max(0, Number(document.getElementById('setDefaultFine').value) || 0);
   s.dueDay = Math.min(28, Math.max(1, Number(document.getElementById('setDueDay').value) || 20));
@@ -4014,8 +4068,502 @@ idbLoad().then((dbState) => {
   if (activeView === 'backup') renderBackupStatus();
 });
 </script>
+
 <script>
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+// === WEB BLUETOOTH THERMAL PRINTER (ESC/POS 58mm + AUTO-CONNECT) ===
+const BT_CFG_KEY = 'berkat_mandiri_bt_cfg_v1';
+const BT_SERVICES = [
+  '000018f0-0000-1000-8000-00805f9b34fb',
+  '0000ff00-0000-1000-8000-00805f9b34fb',
+  '0000ffe0-0000-1000-8000-00805f9b34fb',
+  '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+  'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+  '00001101-0000-1000-8000-00805f9b34fb',
+  '0000ae30-0000-1000-8000-00805f9b34fb'
+];
+let btDevice = null;
+let btCharacteristic = null;
+
+function btGetCfg() {
+  let local = {};
+  try { local = JSON.parse(localStorage.getItem(BT_CFG_KEY) || '{}') || {}; } catch (e) {}
+  const st = (typeof state !== 'undefined' && state && state.settings) ? state.settings : {};
+  return {
+    mode: local.mode || st.btPrintMode || 'auto',
+    name: (local.name !== undefined ? local.name : (st.btPrinterName || '')),
+    deviceId: local.deviceId || st.btDeviceId || '',
+    autoConnect: (local.autoConnect !== undefined ? local.autoConnect : (st.btAutoConnect !== false))
+  };
+}
+
+function btSetCfg(patch) {
+  const next = Object.assign(btGetCfg(), patch || {});
+  try { localStorage.setItem(BT_CFG_KEY, JSON.stringify(next)); } catch (e) {}
+  if (typeof state !== 'undefined' && state && state.settings) {
+    state.settings.btPrintMode = next.mode;
+    state.settings.btPrinterName = next.name;
+    state.settings.btDeviceId = next.deviceId || '';
+    state.settings.btAutoConnect = !!next.autoConnect;
+  }
+  return next;
+}
+
+function saveBtConfig(silent) {
+  const sel = document.getElementById('setPrintMode');
+  const inp = document.getElementById('btSavedName');
+  const chk = document.getElementById('btAutoConnect');
+  const patch = {};
+  if (sel) patch.mode = sel.value || 'auto';
+  if (inp) patch.name = (inp.value || '').trim();
+  if (chk) patch.autoConnect = !!chk.checked;
+  btSetCfg(patch);
+  try { if (typeof saveState === 'function' && !silent) saveState(); } catch (_) {}
+  renderBtStatus();
+  if (!silent && typeof toast === 'function') toast('Pengaturan printer Bluetooth disimpan');
+}
+
+function btIsConnected() {
+  return !!(btDevice && btDevice.gatt && btDevice.gatt.connected && btCharacteristic);
+}
+
+function renderBtStatus() {
+  const cfg = btGetCfg();
+  const sel = document.getElementById('setPrintMode');
+  const inp = document.getElementById('btSavedName');
+  const chk = document.getElementById('btAutoConnect');
+  const badge = document.getElementById('btStatusBadge');
+  const help = document.getElementById('btHelpText');
+  if (sel) sel.value = cfg.mode || 'auto';
+  if (inp && document.activeElement !== inp) inp.value = (btDevice && btDevice.name) || cfg.name || '';
+  if (chk) chk.checked = cfg.autoConnect !== false;
+  if (badge) {
+    if (btIsConnected()) {
+      badge.textContent = 'Terhubung: ' + (btDevice.name || cfg.name || 'Printer BT');
+      badge.style.background = '#dcfce7';
+      badge.style.color = '#166534';
+    } else if (!navigator || !navigator.bluetooth) {
+      badge.textContent = 'Browser tidak mendukung BLE';
+      badge.style.background = '#fee2e2';
+      badge.style.color = '#991b1b';
+    } else if (cfg.name) {
+      badge.textContent = 'Tersimpan: ' + cfg.name + ' (belum tersambung)';
+      badge.style.background = '#fef3c7';
+      badge.style.color = '#92400e';
+    } else {
+      badge.textContent = 'Belum terhubung';
+      badge.style.background = '#e2e8f0';
+      badge.style.color = '#334155';
+    }
+  }
+  if (help && (!navigator || !navigator.bluetooth)) {
+    help.innerHTML = 'Browser ini tidak mendukung Web Bluetooth. Buka aplikasi lewat <b>Google Chrome</b> di alamat <b>https://</b> untuk memakai fitur cetak Bluetooth langsung.';
+  }
+}
+
+async function btFindWritableChar(server) {
+  let services = [];
+  try {
+    services = await server.getPrimaryServices();
+  } catch (e) {
+    for (const uuid of BT_SERVICES) {
+      try { services.push(await server.getPrimaryService(uuid)); } catch (_) {}
+    }
+  }
+  for (const svc of services) {
+    try {
+      const chars = await svc.getCharacteristics();
+      for (const ch of chars) {
+        if (ch.properties && (ch.properties.writeWithoutResponse || ch.properties.write)) {
+          return ch;
+        }
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+async function btAttachDevice(dev, silent) {
+  btDevice = dev;
+  btDevice.addEventListener('gattserverdisconnected', () => {
+    btCharacteristic = null;
+    renderBtStatus();
+  });
+  const server = await btDevice.gatt.connect();
+  const ch = await btFindWritableChar(server);
+  if (!ch) {
+    btCharacteristic = null;
+    if (!silent) toast('Printer ditemukan tetapi karakteristik cetak ESC/POS tidak terbaca', 'err');
+    renderBtStatus();
+    return false;
+  }
+  btCharacteristic = ch;
+  btSetCfg({ name: btDevice.name || btGetCfg().name || 'Printer BT', deviceId: btDevice.id || '' });
+  try { if (typeof saveState === 'function') saveState(); } catch (_) {}
+  renderBtStatus();
+  if (!silent) toast('Terhubung & disimpan: ' + (btDevice.name || 'Printer Bluetooth'));
+  return true;
+}
+
+async function btConnectPrinter(scanAll) {
+  if (!navigator || !navigator.bluetooth) {
+    toast('Browser tidak mendukung Web Bluetooth — gunakan Google Chrome di HTTPS', 'err');
+    return false;
+  }
+  const inp = document.getElementById('btSavedName');
+  const targetName = ((inp && inp.value) || btGetCfg().name || '').trim();
+  const opts = (!scanAll && targetName)
+    ? { filters: [{ namePrefix: targetName }], optionalServices: BT_SERVICES }
+    : { acceptAllDevices: true, optionalServices: BT_SERVICES };
+  try {
+    toast(!scanAll && targetName ? `Mencari printer "${targetName}"...` : 'Memindai semua printer Bluetooth BLE...');
+    const dev = await navigator.bluetooth.requestDevice(opts);
+    return await btAttachDevice(dev, false);
+  } catch (err) {
+    if (err && err.name === 'NotFoundError') {
+      toast(!scanAll && targetName ? `Printer "${targetName}" tidak ditemukan — coba tombol Scan Semua` : 'Pemilihan printer dibatalkan');
+    } else {
+      toast('Gagal hubung Bluetooth: ' + (err && err.message || err), 'err');
+    }
+    renderBtStatus();
+    return false;
+  }
+}
+
+async function btAutoReconnect(silent = true) {
+  const cfg = btGetCfg();
+  if (!cfg.autoConnect || cfg.mode === 'browser') return false;
+  if (!navigator || !navigator.bluetooth || typeof navigator.bluetooth.getDevices !== 'function') return false;
+  if (btIsConnected()) return true;
+  try {
+    const devs = await navigator.bluetooth.getDevices();
+    if (!devs || !devs.length) return false;
+    const targetLower = String(cfg.name || '').toLowerCase();
+    const match = devs.find(d => (cfg.deviceId && d.id === cfg.deviceId) || (targetLower && String(d.name || '').toLowerCase().includes(targetLower)));
+    if (!match) return false;
+    const ok = await btAttachDevice(match, silent);
+    if (ok && typeof toast === 'function') toast('Auto-konek printer: ' + (match.name || cfg.name));
+    return ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function btEnsureConnected() {
+  if (btIsConnected()) return true;
+  if (btDevice && btDevice.gatt) {
+    try {
+      const ok = await btAttachDevice(btDevice, true);
+      if (ok) return true;
+    } catch (_) {}
+  }
+  const autoOk = await btAutoReconnect(true);
+  if (autoOk) return true;
+  return await btConnectPrinter(false);
+}
+
+function btDisconnectPrinter() {
+  try {
+    if (btDevice && btDevice.gatt && btDevice.gatt.connected) {
+      btDevice.gatt.disconnect();
+    }
+  } catch (_) {}
+  btCharacteristic = null;
+  renderBtStatus();
+  toast('Koneksi printer Bluetooth diputus');
+}
+
+function btAscii(str) {
+  return String(str || '')
+    .replace(/m³/g, 'm3')
+    .replace(/[•·]/g, '-')
+    .replace(/[–—]/g, '-')
+    .replace(/→/g, '->')
+    .replace(/[^\x09\x0A\x0D\x20-\x7E]/g, '');
+}
+
+async function btWriteBytes(bytes) {
+  const chunkSize = 100;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.slice(i, i + chunkSize);
+    if (btCharacteristic.properties && btCharacteristic.properties.writeWithoutResponse && btCharacteristic.writeValueWithoutResponse) {
+      await btCharacteristic.writeValueWithoutResponse(chunk);
+    } else {
+      await btCharacteristic.writeValue(chunk);
+    }
+    await new Promise(r => setTimeout(r, 25));
+  }
+}
+
+function buildEscPosFromLines(title, bodyText) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  const push = (arr) => chunks.push(new Uint8Array(arr));
+  // ESC @ (init)
+  push([0x1B, 0x40]);
+  // Align center + Bold ON for BERKAT MANDIRI title only
+  push([0x1B, 0x61, 0x01]);
+  push([0x1B, 0x45, 0x01]);
+  chunks.push(enc.encode(btAscii(title) + '\n'));
+  // Bold OFF + Left align for body (tipis)
+  push([0x1B, 0x45, 0x00]);
+  push([0x1B, 0x61, 0x00]);
+  chunks.push(enc.encode(btAscii(bodyText) + '\n\n\n'));
+  const total = chunks.reduce((s, c) => s + c.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  chunks.forEach(c => { out.set(c, off); off += c.length; });
+  return out;
+}
+
+async function btTestPrint() {
+  const ok = await btEnsureConnected();
+  if (!ok) return;
+  try {
+    const title = ((state.settings && state.settings.unitName) || 'BERKAT MANDIRI').toUpperCase();
+    const lines = [
+      (state.settings && state.settings.address) || '',
+      '--------------------------------',
+      'TES CETAK BLUETOOTH BERHASIL',
+      'Printer: ' + ((btDevice && btDevice.name) || btGetCfg().name || 'BT Thermal'),
+      'Waktu  : ' + new Date().toLocaleString('id-ID'),
+      '--------------------------------',
+      'Terima kasih.'
+    ].filter(Boolean).join('\n');
+    await btWriteBytes(buildEscPosFromLines(title, lines));
+    toast('Tes cetak berhasil dikirim ke printer');
+  } catch (err) {
+    toast('Gagal mengirim tes cetak: ' + (err && err.message || err), 'err');
+  }
+}
+
+async function printBluetoothDirect(readingId, fallbackBrowser = false) {
+  const r = state.readings.find(x => x.id === readingId);
+  if (!r) return;
+  const c = state.customers.find(x => x.id === r.customerId) || { id: r.customerId, name: r.customerId, region: '-', phone: '', tariff: 'RT' };
+  const ok = await btEnsureConnected();
+  if (!ok) {
+    if (fallbackBrowser) printBrowserReceipt(readingId);
+    return;
+  }
+  try {
+    const raw = buildThermal58Text(r, c);
+    const lines = raw.split('\n');
+    const title = lines.shift() || ((state.settings && state.settings.unitName) || 'BERKAT MANDIRI').toUpperCase();
+    const body = lines.join('\n');
+    await btWriteBytes(buildEscPosFromLines(title, body));
+    toast('Struk berhasil dikirim ke ' + ((btDevice && btDevice.name) || btGetCfg().name || 'Printer BT'));
+  } catch (err) {
+    toast('Gagal cetak BT: ' + (err && err.message || err), 'err');
+    if (fallbackBrowser) printBrowserReceipt(readingId);
+  }
+}
+
+// === NATIVE ANDROID APK BRIDGE (window.AndroidBT — Bluetooth Classic SPP) ===
+function hasAndroidBT() {
+  return !!(window.AndroidBT && typeof window.AndroidBT.listPaired === 'function');
+}
+
+function getAndroidPairedDevices() {
+  if (!hasAndroidBT()) return [];
+  try {
+    const raw = window.AndroidBT.listPaired();
+    const arr = JSON.parse(raw || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveAndroidBtSelection(name, address, fontMode) {
+  const patch = {
+    name: name || '',
+    address: address || '',
+    fontMode: fontMode || 'normal'
+  };
+  const next = Object.assign(btGetCfg(), patch);
+  try { localStorage.setItem(BT_CFG_KEY, JSON.stringify(next)); } catch (e) {}
+  if (typeof state !== 'undefined' && state && state.settings) {
+    state.settings.btPrinterName = next.name;
+    state.settings.btPrinterAddress = next.address;
+    state.settings.btFontMode = next.fontMode;
+    try { if (typeof saveState === 'function') saveState(); } catch (_) {}
+  }
+  renderBtStatus();
+  return next;
+}
+
+// === DIALOG CETAK GAYA PPOB ORDER KUOTA (Perangkat Bluetooth + Simpan + Cetak) ===
+function openOrderKuotaPrintModal(readingId) {
+  const r = state.readings.find(x => x.id === readingId);
+  if (!r) return;
+  const c = state.customers.find(x => x.id === r.customerId) || { id: r.customerId, name: r.customerId, region: '-', phone: '', tariff: 'RT' };
+  const cfg = btGetCfg();
+  const isApk = hasAndroidBT();
+  const paired = isApk ? getAndroidPairedDevices() : [];
+  const savedAddr = (cfg.address || (state.settings && state.settings.btPrinterAddress) || '');
+  const savedName = (cfg.name || (state.settings && state.settings.btPrinterName) || '');
+  const savedFont = (cfg.fontMode || (state.settings && state.settings.btFontMode) || 'normal');
+  const isPaid = r.status === 'paid';
+  const prevUnpaid = isPaid ? [] : getPreviousUnpaid(r.customerId, r.period);
+  const arrearsSum = prevUnpaid.reduce((s, x) => s + (Number(x.total) || 0), 0);
+  const grandTotal = (Number(r.total) || 0) + arrearsSum;
+
+  let optionsHtml = '';
+  if (isApk) {
+    if (!paired.length) {
+      optionsHtml = `<option value="">-- Belum ada printer di-pair di Bluetooth HP --</option>`;
+    } else {
+      optionsHtml = paired.map(d => {
+        const sel = (savedAddr && d.address === savedAddr) || (!savedAddr && savedName && String(d.name || '').toLowerCase().includes(savedName.toLowerCase())) ? 'selected' : '';
+        return `<option value="${esc(d.address)}" data-name="${esc(d.name)}" ${sel}>${esc(d.name)} (${esc(d.address)})</option>`;
+      }).join('');
+    }
+  } else {
+    const label = btIsConnected()
+      ? `${(btDevice && btDevice.name) || savedName || 'Printer BT'} (Terhubung BLE)`
+      : (savedName ? `${savedName} (Simpan / BLE)` : 'Pilih printer Bluetooth (Web BLE)');
+    optionsHtml = `<option value="ble" data-name="${esc(savedName)}" selected>${esc(label)}</option>`;
+  }
+
+  const bodyHtml = `
+    <div style="border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin-bottom:12px;background:#f8fafc">
+      <div style="font-size:11px;color:#64748b">Pelanggan / Tagihan</div>
+      <div style="font-size:14px;font-weight:800;color:#0f172a">${esc(c.name)} <span style="font-weight:600;color:#64748b">(${esc(c.id)})</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:12.5px">
+        <span>${isPaid ? '<b style="color:#15803d">● LUNAS</b>' : '<b style="color:#b45309">● BELUM LUNAS</b>'} &nbsp;·&nbsp; ${formatPeriod(r.period)}</span>
+        <b style="font-size:15px;color:#0f172a">${rp(grandTotal)}</b>
+      </div>
+    </div>
+
+    <div class="field" style="margin-bottom:10px">
+      <label style="font-size:12px;font-weight:700;color:#334155">Perangkat Bluetooth</label>
+      <select class="select" id="okBtSelect">${optionsHtml}</select>
+    </div>
+
+    <div class="field" style="margin-bottom:8px">
+      <label style="font-size:12px;font-weight:700;color:#334155">Ukuran Font Struk (58mm)</label>
+      <select class="select" id="okFontSelect">
+        <option value="normal" ${savedFont === 'normal' ? 'selected' : ''}>Font Standar Tipis (Rekomendasi 58mm)</option>
+        <option value="small" ${savedFont === 'small' ? 'selected' : ''}>Font Kecil / Hemat Kertas</option>
+        <option value="bold_total" ${savedFont === 'bold_total' ? 'selected' : ''}>Judul &amp; Total Tebal</option>
+      </select>
+    </div>
+
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#334155;margin:8px 0 10px;cursor:pointer">
+      <input type="checkbox" id="okSavePrinter" checked>
+      Simpan perangkat Bluetooth ini untuk cetak berikutnya.
+    </label>
+
+    <details style="margin-top:4px;font-size:12px;color:#0f766e">
+      <summary style="cursor:pointer;font-weight:700;padding:4px 0">Pengaturan lainnya</summary>
+      <div style="padding:8px 0 2px;display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-outline btn-sm" onclick="okOpenBrowserPrint('${r.id}')">Dialog Cetak Browser / PDF</button>
+        ${isApk ? `<button type="button" class="btn btn-outline btn-sm" onclick="try{window.AndroidBT.openBluetoothSettings();}catch(e){}">Pengaturan Bluetooth HP</button>` : ''}
+      </div>
+      <div style="font-size:11px;color:#64748b;margin-top:4px;line-height:1.4">
+        ${isApk
+          ? 'Mode APK Android aktif: mencetak langsung ke printer Bluetooth Classic (misal <b>RPP02N</b>) tanpa RawBT.'
+          : 'Saat dibuka di Chrome biasa, klik <b>CARI</b> untuk memindai printer BLE atau pasang <b>APK BERKAT MANDIRI</b> untuk akses penuh Bluetooth Classic (seperti RPP02N / Order Kuota).'}
+      </div>
+    </details>
+  `;
+
+  const foot = `
+    <div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px">
+      <button type="button" class="btn btn-outline btn-sm" onclick="okScanPrinters()">CARI</button>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">BATAL</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="okDoPrint('${r.id}')">CETAK</button>
+      </div>
+    </div>
+  `;
+  openModal('Cetak Struk Thermal', bodyHtml, foot);
+}
+
+async function okScanPrinters() {
+  if (hasAndroidBT()) {
+    const sel = document.getElementById('okBtSelect');
+    const paired = getAndroidPairedDevices();
+    if (!paired.length) {
+      toast('Belum ada perangkat ter-pair. Membuka Bluetooth HP...', 'err');
+      try { window.AndroidBT.openBluetoothSettings(); } catch (_) {}
+      return;
+    }
+    if (sel) {
+      sel.innerHTML = paired.map(d => `<option value="${esc(d.address)}" data-name="${esc(d.name)}">${esc(d.name)} (${esc(d.address)})</option>`).join('');
+    }
+    toast(`Ditemukan ${paired.length} perangkat Bluetooth ter-pair`);
+    return;
+  }
+  const ok = await btConnectPrinter(false);
+  if (ok) {
+    const sel = document.getElementById('okBtSelect');
+    if (sel && btDevice) {
+      sel.innerHTML = `<option value="ble" data-name="${esc(btDevice.name || 'Printer BT')}" selected>${esc(btDevice.name || 'Printer BT')} (Terhubung BLE)</option>`;
+    }
+  }
+}
+
+function okOpenBrowserPrint(readingId) {
+  closeModal();
+  setTimeout(() => printBrowserReceipt(readingId), 150);
+}
+
+async function okDoPrint(readingId) {
+  const r = state.readings.find(x => x.id === readingId);
+  if (!r) return;
+  const c = state.customers.find(x => x.id === r.customerId) || { id: r.customerId, name: r.customerId, region: '-', phone: '', tariff: 'RT' };
+  const sel = document.getElementById('okBtSelect');
+  const fSel = document.getElementById('okFontSelect');
+  const saveChk = document.getElementById('okSavePrinter');
+  const fontMode = (fSel && fSel.value) || 'normal';
+  const raw = buildThermal58Text(r, c);
+  const lines = raw.split('\n');
+  const title = lines.shift() || ((state.settings && state.settings.unitName) || 'BERKAT MANDIRI').toUpperCase();
+  const body = lines.join('\n');
+
+  if (hasAndroidBT()) {
+    const mac = sel ? sel.value : '';
+    const opt = sel && sel.options[sel.selectedIndex];
+    const name = opt ? (opt.getAttribute('data-name') || opt.textContent) : '';
+    if (!mac) {
+      toast('Pilih perangkat Bluetooth terlebih dahulu (atau klik CARI)', 'err');
+      return;
+    }
+    if (saveChk && saveChk.checked) {
+      saveAndroidBtSelection(name, mac, fontMode);
+    }
+    toast('Mengirim struk ke ' + (name || 'printer') + '...');
+    try {
+      const resRaw = window.AndroidBT.printEscPos(mac, btAscii(title), btAscii(body), fontMode);
+      if (resRaw === 'OK' || resRaw === 'QUEUED') {
+        toast('Struk dikirim ke ' + (name || mac));
+        closeModal();
+      } else {
+        toast('Gagal cetak: ' + resRaw, 'err');
+      }
+    } catch (err) {
+      toast('Gagal cetak Bluetooth: ' + (err && err.message || err), 'err');
+    }
+    return;
+  }
+
+  // Fallback for Chrome Web Bluetooth BLE
+  if (saveChk && saveChk.checked) {
+    saveAndroidBtSelection(btGetCfg().name || '', '', fontMode);
+  }
+  closeModal();
+  await printBluetoothDirect(readingId, true);
+}
+
+// Refresh status badge & auto-reconnect on startup
+document.addEventListener('DOMContentLoaded', () => {
+  try { renderBtStatus(); } catch (_) {}
+  setTimeout(() => { try { btAutoReconnect(true); } catch (_) {} }, 1200);
+});
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });
