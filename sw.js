@@ -1,4 +1,4 @@
-const CACHE_NAME = 'berkat-mandiri-v21';
+const CACHE_NAME = 'berkat-mandiri-v24';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {

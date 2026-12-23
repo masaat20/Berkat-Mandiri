@@ -1920,7 +1920,8 @@ function renderMeter() {
             ` : ''}
             ${rec && rec.status === 'paid'
               ? `<button class="btn btn-soft btn-sm" onclick="openReceiptModal('${rec.id}')">Struk</button>`
-              : `<button class="btn btn-primary btn-sm" onclick="saveMeterReading('${esc(c.id)}', ${prev})">${rec ? 'Simpan' : 'Simpan'}</button>`
+              : `<button class="btn btn-primary btn-sm" onclick="saveMeterReading('${esc(c.id)}', ${prev})">Simpan</button>
+                 <button class="btn btn-soft btn-sm" onclick="saveAndPrintMeter('${esc(c.id)}', ${prev})">Cetak</button>`
             }
           </div>
         </div>
@@ -1987,6 +1988,25 @@ function saveMeterReading(custId, prev) {
   saveState();
   toast(`${c.name}: ${fmtM3(usage)} m³ (${rp(calc.total)}) tersimpan`);
   renderMeter();
+}
+
+function saveAndPrintMeter(custId, prev) {
+  const inp = document.getElementById('minp-' + custId);
+  const existing = getReading(custId, activePeriod);
+  if (inp && inp.value !== '') {
+    saveMeterReading(custId, prev);
+  }
+  const latest = getReading(custId, activePeriod) || existing;
+  if (!latest) {
+    toast('Isi angka meter terlebih dahulu sebelum mencetak', 'err');
+    if (inp) inp.focus();
+    return;
+  }
+  if (typeof openOrderKuotaPrintModal === 'function') {
+    openOrderKuotaPrintModal(latest.id);
+  } else {
+    openReceiptModal(latest.id);
+  }
 }
 
 function cascadeSubsequentReadings(customerId, afterPeriod) {
@@ -3168,6 +3188,19 @@ function saveSettings(e) {
 
 // === BACKUP, RESTORE & EXPORT ===
 function downloadFile(filename, content, mime) {
+  // Inside Android APK WebView: save directly to phone Download folder via native bridge
+  if (window.AndroidBT && typeof window.AndroidBT.saveFile === 'function') {
+    try {
+      const res = window.AndroidBT.saveFile(filename, String(content || ''), mime || 'application/octet-stream');
+      if (res && res.startsWith('OK:')) {
+        if (typeof toast === 'function') toast('Tersimpan di folder Download: ' + filename);
+        return;
+      }
+      if (typeof toast === 'function') toast('Gagal simpan file: ' + res, 'err');
+    } catch (e) {
+      if (typeof toast === 'function') toast('Gagal simpan di APK: ' + (e && e.message || e), 'err');
+    }
+  }
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -3504,6 +3537,19 @@ async function shareBackupToDrive() {
   const payload = JSON.stringify(state, null, 2);
   const file = new File([payload], fname, { type: 'application/json' });
   renderBackupStatus();
+  // Inside Android APK WebView: open native Android Share Sheet (Google Drive, WA, dll)
+  if (window.AndroidBT && typeof window.AndroidBT.shareFile === 'function') {
+    try {
+      const res = window.AndroidBT.shareFile(fname, payload, 'application/json');
+      if (res && res.startsWith('OK:')) {
+        toast('Pilih Google Drive atau lokasi penyimpanan');
+        return;
+      }
+      if (typeof toast === 'function') toast('Gagal membuka share: ' + res, 'err');
+    } catch (e) {
+      if (typeof toast === 'function') toast('Gagal share di APK: ' + (e && e.message || e), 'err');
+    }
+  }
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({
