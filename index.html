@@ -986,6 +986,24 @@
         </div>
 
         <div class="toolbar">
+          <select id="cashMonthFilter" class="select select-auto" onchange="renderCashbook()">
+            <option value="">Semua Bulan</option>
+            <option value="01">Januari</option>
+            <option value="02">Februari</option>
+            <option value="03">Maret</option>
+            <option value="04">April</option>
+            <option value="05">Mei</option>
+            <option value="06">Juni</option>
+            <option value="07">Juli</option>
+            <option value="08">Agustus</option>
+            <option value="09">September</option>
+            <option value="10">Oktober</option>
+            <option value="11">November</option>
+            <option value="12">Desember</option>
+          </select>
+          <select id="cashYearFilter" class="select select-auto" onchange="renderCashbook()">
+            <option value="">Semua Tahun</option>
+          </select>
           <select id="cashTypeFilter" class="select select-auto" onchange="renderCashbook()">
             <option value="">Semua Transaksi</option>
             <option value="in">Pemasukan</option>
@@ -1265,6 +1283,7 @@
         <button type="button" class="role-chip-btn" onclick="quickFillLogin('admin','1234')">Admin</button>
         <button type="button" class="role-chip-btn" onclick="quickFillLogin('petugas','1234')">Petugas</button>
         <button type="button" class="role-chip-btn" onclick="quickFillLogin('bendahara','1234')">Bendahara</button>
+		<div class="login-sub">Created by masaat20</div>
       </div>
     </div>
   </div>
@@ -2925,11 +2944,39 @@ function manualSyncCashbook() {
   toast('Buku kas disinkronkan dengan tagihan & laporan');
 }
 
+function getCashYearOptions() {
+  const years = new Set([String(new Date().getFullYear())]);
+  (state.cashbook || []).forEach(k => {
+    const d = String(k.date || '').slice(0, 4);
+    if (/^\d{4}$/.test(d)) years.add(d);
+  });
+  return Array.from(years).sort((a, b) => b.localeCompare(a));
+}
+
+function cashMatchesPeriod(k, mFilter, yFilter) {
+  const dt = String(k.date || '');
+  if (yFilter && dt.slice(0, 4) !== yFilter) return false;
+  if (mFilter && dt.slice(5, 7) !== mFilter) return false;
+  return true;
+}
+
 function renderCashbook() {
   const f = document.getElementById('cashTypeFilter').value;
+  const mSel = document.getElementById('cashMonthFilter');
+  const ySel = document.getElementById('cashYearFilter');
+  const mFilter = mSel ? mSel.value : '';
+  let yFilter = ySel ? ySel.value : '';
+  if (ySel) {
+    const opts = getCashYearOptions();
+    const curVal = ySel.value;
+    ySel.innerHTML = '<option value="">Semua Tahun</option>' + opts.map(y => `<option value="${y}">${y}</option>`).join('');
+    ySel.value = opts.includes(curVal) ? curVal : '';
+    yFilter = ySel.value;
+  }
   const q = ((document.getElementById('cashSearch') || {}).value || '').trim().toLowerCase();
-  const totIn = state.cashbook.filter(k => k.type === 'in').reduce((s, k) => s + (Number(k.amount) || 0), 0);
-  const totOut = state.cashbook.filter(k => k.type === 'out').reduce((s, k) => s + (Number(k.amount) || 0), 0);
+  const periodList = state.cashbook.filter(k => cashMatchesPeriod(k, mFilter, yFilter));
+  const totIn = periodList.filter(k => k.type === 'in').reduce((s, k) => s + (Number(k.amount) || 0), 0);
+  const totOut = periodList.filter(k => k.type === 'out').reduce((s, k) => s + (Number(k.amount) || 0), 0);
   const saldo = totIn - totOut;
 
   // Hitung kecocokan dengan total tagihan Lunas di Laporan
@@ -2957,7 +3004,7 @@ function renderCashbook() {
     <div><div class="sum-lbl">Saldo Kas</div><div class="sum-val" style="color:var(--primary-dark)">${rp(saldo)}</div></div>
   `;
 
-  const rows = state.cashbook
+  const rows = periodList
     .filter(k => (!f || k.type === f) && (!q || `${k.category} ${k.desc} ${k.date}`.toLowerCase().includes(q)))
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || String(b.id).localeCompare(String(a.id)));
 
