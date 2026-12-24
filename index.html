@@ -985,35 +985,26 @@
           <button class="btn btn-outline btn-sm" style="padding:4px 9px;font-size:11.5px;background:#fff" onclick="manualSyncCashbook()">Sinkronkan Ulang</button>
         </div>
 
-        <div class="toolbar">
-          <select id="cashMonthFilter" class="select select-auto" onchange="renderCashbook()">
-            <option value="">Semua Bulan</option>
-            <option value="01">Januari</option>
-            <option value="02">Februari</option>
-            <option value="03">Maret</option>
-            <option value="04">April</option>
-            <option value="05">Mei</option>
-            <option value="06">Juni</option>
-            <option value="07">Juli</option>
-            <option value="08">Agustus</option>
-            <option value="09">September</option>
-            <option value="10">Oktober</option>
-            <option value="11">November</option>
-            <option value="12">Desember</option>
-          </select>
-          <select id="cashYearFilter" class="select select-auto" onchange="renderCashbook()">
-            <option value="">Semua Tahun</option>
-          </select>
-          <select id="cashTypeFilter" class="select select-auto" onchange="renderCashbook()">
-            <option value="">Semua Transaksi</option>
-            <option value="in">Pemasukan</option>
-            <option value="out">Pengeluaran</option>
-          </select>
-          <div class="search-wrap">
-            <span data-ico="search"></span>
-            <input type="search" id="cashSearch" class="input" placeholder="Cari kategori / keterangan..." oninput="renderCashbook()">
+        <div class="card" style="margin-bottom:12px">
+          <div class="toolbar" style="margin-bottom:0">
+            <select id="cashMode" class="select select-auto" onchange="onCashModeChange()">
+              <option value="all">Semua Periode</option>
+              <option value="month">Kas Bulanan</option>
+              <option value="year">Kas Tahunan</option>
+            </select>
+            <input type="month" id="cashMonth" class="input" style="display:none;width:auto;padding:8px 10px;font-weight:700" onchange="renderCashbook()">
+            <select id="cashYear" class="select select-auto" style="display:none;font-weight:700" onchange="renderCashbook()"></select>
+            <select id="cashTypeFilter" class="select select-auto" onchange="renderCashbook()">
+              <option value="">Semua Transaksi</option>
+              <option value="in">Pemasukan</option>
+              <option value="out">Pengeluaran</option>
+            </select>
+            <div class="search-wrap">
+              <span data-ico="search"></span>
+              <input type="search" id="cashSearch" class="input" placeholder="Cari kategori / keterangan..." oninput="renderCashbook()">
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="exportCashCSV()">Export CSV Kas</button>
           </div>
-          <button class="btn btn-outline btn-sm" onclick="exportCashCSV()">Export CSV Kas</button>
         </div>
 
         <div class="card" style="padding:0;overflow:hidden">
@@ -1286,7 +1277,7 @@
       </div>
     </div>
   </div>
-  <div style="margin-top:16px;font-size:11.5px;color:rgba(255,255,255,.88);text-align:center;letter-spacing:.3px">Created by <b>masaat20</b></div>
+  <div style="margin-top:16px;font-size:11.5px;color:rgba(255,255,255,.88);text-align:center;letter-spacing:.3px">created by <b>masaat20</b></div>
 </div>
 
 
@@ -2953,28 +2944,56 @@ function getCashYearOptions() {
   return Array.from(years).sort((a, b) => b.localeCompare(a));
 }
 
-function cashMatchesPeriod(k, mFilter, yFilter) {
+function onCashModeChange() {
+  const modeEl = document.getElementById('cashMode');
+  const mEl = document.getElementById('cashMonth');
+  const yEl = document.getElementById('cashYear');
+  const mode = modeEl ? modeEl.value : 'all';
+  if (mEl) {
+    mEl.style.display = mode === 'month' ? '' : 'none';
+    if (mode === 'month' && !mEl.value) {
+      mEl.value = (typeof activePeriod !== 'undefined' && activePeriod) ? activePeriod : new Date().toISOString().slice(0, 7);
+    }
+  }
+  if (yEl) {
+    yEl.style.display = mode === 'year' ? '' : 'none';
+    if (mode === 'year' && !yEl.value) {
+      const opts = getCashYearOptions();
+      yEl.innerHTML = opts.map(y => `<option value="${y}">${y}</option>`).join('');
+      yEl.value = opts[0] || String(new Date().getFullYear());
+    }
+  }
+  renderCashbook();
+}
+
+function cashMatchesMode(k, mode, mVal, yVal) {
   const dt = String(k.date || '');
-  if (yFilter && dt.slice(0, 4) !== yFilter) return false;
-  if (mFilter && dt.slice(5, 7) !== mFilter) return false;
+  if (mode === 'month' && mVal) return dt.slice(0, 7) === mVal;
+  if (mode === 'year' && yVal) return dt.slice(0, 4) === yVal;
   return true;
 }
 
 function renderCashbook() {
   const f = document.getElementById('cashTypeFilter').value;
-  const mSel = document.getElementById('cashMonthFilter');
-  const ySel = document.getElementById('cashYearFilter');
-  const mFilter = mSel ? mSel.value : '';
-  let yFilter = ySel ? ySel.value : '';
-  if (ySel) {
-    const opts = getCashYearOptions();
-    const curVal = ySel.value;
-    ySel.innerHTML = '<option value="">Semua Tahun</option>' + opts.map(y => `<option value="${y}">${y}</option>`).join('');
-    ySel.value = opts.includes(curVal) ? curVal : '';
-    yFilter = ySel.value;
+  const modeEl = document.getElementById('cashMode');
+  const mEl = document.getElementById('cashMonth');
+  const yEl = document.getElementById('cashYear');
+  const mode = modeEl ? modeEl.value : 'all';
+  if (mEl && !mEl.value) {
+    mEl.value = (typeof activePeriod !== 'undefined' && activePeriod) ? activePeriod : new Date().toISOString().slice(0, 7);
   }
+  if (yEl) {
+    const opts = getCashYearOptions();
+    const curVal = yEl.value;
+    yEl.innerHTML = opts.map(y => `<option value="${y}">${y}</option>`).join('');
+    yEl.value = opts.includes(curVal) ? curVal : (opts[0] || String(new Date().getFullYear()));
+  }
+  if (mEl) mEl.style.display = mode === 'month' ? '' : 'none';
+  if (yEl) yEl.style.display = mode === 'year' ? '' : 'none';
+  const mVal = mEl ? mEl.value : '';
+  const yVal = yEl ? yEl.value : '';
   const q = ((document.getElementById('cashSearch') || {}).value || '').trim().toLowerCase();
-  const periodList = state.cashbook.filter(k => cashMatchesPeriod(k, mFilter, yFilter));
+  const periodList = state.cashbook.filter(k => cashMatchesMode(k, mode, mVal, yVal));
   const totIn = periodList.filter(k => k.type === 'in').reduce((s, k) => s + (Number(k.amount) || 0), 0);
   const totOut = periodList.filter(k => k.type === 'out').reduce((s, k) => s + (Number(k.amount) || 0), 0);
   const saldo = totIn - totOut;
